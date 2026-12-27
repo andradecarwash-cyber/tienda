@@ -1022,8 +1022,8 @@ const A={
   'cod-nuevo':()=>{const a=ui.asig||{};ui.after=a.mode==='vender'?'vender':a.mode==='compra'?'compra':null;editSheet(null,{codigo:a.code})},
   'cod-asig':()=>asigSheet(),
   asig:id=>asignar(id),
-  'ag-pegar':()=>open(`<h2>Agregar lista de productos</h2><p class="hint">Pegue aquí la lista que le preparé.</p><textarea id="ag-txt" style="min-height:160px"></textarea><p id="ag-err" class="hint" style="color:var(--bad)"></p><button class="blue" data-act="ag-leer">Ver la lista</button><button class="ghost" data-act="cerrar">Cancelar</button>`,'ag-pegar'),
-  'ag-leer':()=>{const d=leerLista($('#ag-txt').value);if(!d){$('#ag-err').textContent='Eso no parece una lista de productos.';return}agregarSheet(d)},
+  'ag-pegar':()=>open(`<h2>Agregar lista de productos</h2><p class="hint">Pegue aquí el mensaje de la lista que le mandé en el chat (el que empieza con LISTA:).</p><textarea id="ag-txt" style="min-height:160px"></textarea><p id="ag-err" class="hint" style="color:var(--bad)"></p><button class="blue" data-act="ag-leer">Ver la lista</button><button class="ghost" data-act="cerrar">Cancelar</button>`,'ag-pegar'),
+  'ag-leer':async()=>{const t=$('#ag-txt').value;let d=leerLista(t);if(!d)d=await leerCorta(t);if(!d){$('#ag-err').textContent=/LISTA:/.test(t)?'La lista llegó cortada. Cópiela otra vez, el mensaje completo.':'Eso no parece una lista de productos.';return}agregarSheet(d)},
   'ag-ok':()=>agregarLista(),
   'b-del':i=>{ui.buy.splice(+i,1);buySheet()},
   'b-m':(i,b)=>{const l=ui.buy[+i];if(!l||l.m===b.dataset.m)return;const p=P(l.p);l.m=b.dataset.m;l.c=lineCost(p,l.m);buySheet()},
@@ -1118,6 +1118,10 @@ function leerLista(t){
   t=String(t||'').trim();let d=null;
   try{d=JSON.parse(t)}catch(e){try{const m=t.match(/agregar=([A-Za-z0-9_\-]+)/);const b=(m?m[1]:t).replace(/-/g,'+').replace(/_/g,'/');const bin=atob(b);d=JSON.parse(typeof TextDecoder==='function'?new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0))):decodeURIComponent(escape(bin)))}catch(e2){d=null}}
   return d&&d.tipo==='productos'&&Array.isArray(d.items)?d:null;
+}
+async function leerCorta(t){
+  const m=String(t||'').replace(/\s+/g,'').match(/LISTA:([A-Za-z0-9+/=]+)/);if(!m||typeof DecompressionStream!=='function')return null;
+  try{const b=Uint8Array.from(atob(m[1]),c=>c.charCodeAt(0));const s=new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return leerLista(await new Response(s).text())}catch(e){return null}
 }
 function yaEsta(it){
   for(const c of codes({codigo:it.cod})){const p=byCode(c);if(p)return p}
