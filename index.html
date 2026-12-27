@@ -1128,22 +1128,31 @@ function yaEsta(it){
   return S.products.find(p=>norm(p.nombre)===norm(it.n))||null;
 }
 function costoDe(it){return it.uds>1&&it.cp>0?r4(it.cp/it.uds):r4(+it.cd||0)}
+function cambioDe(i){
+  const p=yaEsta(i);if(!p)return null;
+  const faltan=codes({codigo:i.cod}).filter(c=>!codes(p).includes(c));
+  const c=costoDe(i),otroCosto=(+p.uds||1)===(+i.uds||1)&&c>0&&Math.abs(c-p.costo)>0.0005;
+  return faltan.length||otroCosto?{p,i,faltan,c:otroCosto?c:null}:null;
+}
 function agregarSheet(d){
   ui.lista=d;
-  const nuevos=d.items.filter(i=>!yaEsta(i)),ya=d.items.length-nuevos.length;
+  const nuevos=d.items.filter(i=>!yaEsta(i)),cambios=d.items.map(cambioDe).filter(Boolean),ya=d.items.length-nuevos.length-cambios.length;
   const fila=i=>{const c=costoDe(i);return`<div class="venta"><p><b>${esc(i.n)}</b><br><small class="hint">${i.uds>1?`${esc(i.pres)} de ${i.uds}: ${money(i.cp)} · `:''}cuesta ${money3(c)} cada uno · ${i.q} en existencia · ${esc(i.prov||'')}</small>${i.nota?`<br><small style="color:var(--bad)">Revisar: ${esc(i.nota)}</small>`:''}</p><b>${money(sugerido(c,i.tipo))}</b></div>`};
-  open(`<h2>${nuevos.length?'Agregar '+plural(nuevos.length,'producto','productos'):'Ya están todos'}</h2>
-  <p class="hint">${ya?`${plural(ya,'producto ya estaba','productos ya estaban')} y no se tocan. `:''}La existencia es lo que entró en la última compra; corríjala cuando cuente. A la derecha, el precio sugerido.</p>
+  const hay=nuevos.length+cambios.length,txtOk=[nuevos.length?'Agregar '+plural(nuevos.length,'producto','productos'):'',cambios.length?(nuevos.length?'y actualizar ':'Actualizar ')+cambios.length:''].filter(Boolean).join(' ');
+  const filaC=x=>`<div class="venta"><p><b>${esc(x.p.nombre)}</b><br><small class="hint">${x.c!==null?`Costo ${money3(x.p.costo)} → ${money3(x.c)}`:''}${x.c!==null&&x.faltan.length?' · ':''}${x.faltan.length?'Se le agrega otro código':''}</small></p></div>`;
+  open(`<h2>${hay?txtOk:'Ya están todos'}</h2>
+  <p class="hint">${ya?`${plural(ya,'producto ya estaba','productos ya estaban')} igual y no se tocan. `:''}${cambios.length?'A los que ya estaban solo se les cambia el costo o se les agrega el código; la existencia y el precio quedan como usted los tiene. ':''}La existencia es lo que entró en la última compra; corríjala cuando cuente. A la derecha, el precio sugerido.</p>
   <label class="fld" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="ag-sug" checked style="width:24px;height:24px"> Ponerles el precio sugerido (lo puede cambiar después)</label>
-  ${nuevos.length?`<button class="blue" data-act="ag-ok">Agregar ${plural(nuevos.length,'producto','productos')}</button>`:''}
-  <div>${nuevos.map(fila).join('')||'<p class="hint">Todos ya estaban.</p>'}</div>
-  ${nuevos.length>6?`<button class="blue" data-act="ag-ok">Agregar ${plural(nuevos.length,'producto','productos')}</button>`:''}
+  ${hay?`<button class="blue" data-act="ag-ok">${txtOk}</button>`:''}
+  ${cambios.length?`<h3>Ya estaban, se actualizan</h3><div>${cambios.map(filaC).join('')}</div>`:''}
+  ${nuevos.length?`<h3>Nuevos</h3><div>${nuevos.map(fila).join('')}</div>`:''}
+  ${hay>6?`<button class="blue" data-act="ag-ok">${txtOk}</button>`:''}
   <button class="ghost" data-act="cerrar">Cancelar</button>`,'agregar');
 }
 async function agregarLista(){
   const d=ui.lista;if(!d)return;ui.lista=null;
   const sug=$('#ag-sug')?.checked!==false;close();
-  const nuevos=d.items.filter(i=>!yaEsta(i));if(!nuevos.length)return;
+  const nuevos=d.items.filter(i=>!yaEsta(i)),cambios=d.items.map(cambioDe).filter(Boolean);if(!nuevos.length&&!cambios.length)return;
   toast('Agregando productos…');
   const ops=[],provId={};
   for(const v of S.proveedores)provId[norm(v.nombre)]=v.id;
@@ -1154,7 +1163,12 @@ async function agregarLista(){
     if(!p.nombre)continue;
     ops.push(b=>b.set(ref('productos',p.id),prodData(p)));
   }
-  try{for(let k=0;k<ops.length;k+=400){const b=F.writeBatch(db);ops.slice(k,k+400).forEach(f=>f(b));await b.commit()}toast(`Listo: ${plural(nuevos.length,'producto agregado','productos agregados')}`);ui.tab='productos';render()}
+  for(const x of cambios){
+    const u={};if(x.faltan.length)u.codigo=codes(x.p).concat(x.faltan).join(' ');
+    if(x.c!==null){u.costo=x.c;if(+x.i.cd>0)u.costoDet=r4(+x.i.cd);if((+x.i.uds||1)>1&&+x.i.cp>0)u.costoPres=r2(+x.i.cp)}
+    ops.push(b=>b.update(ref('productos',x.p.id),u));
+  }
+  try{for(let k=0;k<ops.length;k+=400){const b=F.writeBatch(db);ops.slice(k,k+400).forEach(f=>f(b));await b.commit()}toast('Listo: '+[nuevos.length?plural(nuevos.length,'producto agregado','productos agregados'):'',cambios.length?plural(cambios.length,'actualizado','actualizados'):''].filter(Boolean).join(' y '));ui.tab='productos';render()}
   catch(e){console.error(e);toast('No se pudieron agregar todos. Revise el internet e intente otra vez.')}
 }
 function pendiente(){
