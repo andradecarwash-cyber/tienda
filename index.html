@@ -698,6 +698,7 @@ function editSheet(id,pre={}){
   const v={nombre:'',precio:'',costo:'',stock:0,min:3,codigo:'',pres:'Unidad',uds:1,prov:'',...(p||pre)};
   open(`<h2>${p?'Cambiar producto':'Producto nuevo'}</h2>
   <div class="foto"><div id="e-prev">${thumb({nombre:v.nombre||'?',foto:ui.edit.foto,art:ui.edit.art})}</div><div class="fbtns"><label class="btn blue" for="f-cam">Tomar foto</label><label class="btn" for="f-gal">Elegir foto</label></div></div>
+  <div class="fld">Código de barras<div class="inline"><input id="e-codigo" inputmode="numeric" value="${esc(v.codigo||'')}" autocomplete="off" placeholder="Si no trae, déjelo vacío"><button class="blue" data-act="scan" data-id="campo" aria-label="Leer código de barras con la cámara"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>Leer</button></div></div>
   <label class="fld">Nombre<input id="e-nombre" value="${esc(v.nombre)}" autocomplete="off" placeholder="Ej. Gaseosa 2 litros"></label>
   <label class="fld">Precio de venta de cada uno<input id="e-precio" inputmode="decimal" value="${v.precio===''?'':r2(v.precio)}" placeholder="$"></label>
   <div class="fld">Cómo se lo vende el proveedor<div class="chips" style="margin:0">${PRES.map(x=>`<button type="button" data-act="pres" data-id="${x}" aria-pressed="${norm(v.pres)===norm(x)}">${x}</button>`).join('')}</div><input id="e-pres" value="${esc(v.pres||'Unidad')}" placeholder="Otra, ej. galón" autocomplete="off"></div>
@@ -712,7 +713,6 @@ function editSheet(id,pre={}){
   <div class="fld">Proveedor<select id="e-prov"><option value="">Sin proveedor</option>${S.proveedores.slice().sort((a,b)=>a.nombre.localeCompare(b.nombre,'es')).map(x=>`<option value="${esc(x.id)}"${x.id===v.prov?' selected':''}>${esc(x.nombre)}</option>`).join('')}</select>
    <button type="button" data-act="np-show" id="np-btn">+ Proveedor nuevo</button>
    <div id="np" hidden style="display:flex;flex-direction:column;gap:8px"><input id="np-nombre" placeholder="Nombre del proveedor" autocomplete="off"><input id="np-wa" inputmode="tel" placeholder="WhatsApp, ej. 7000 0000" autocomplete="off"></div></div>
-  <div class="fld">Código de barras (si trae)<div class="inline"><input id="e-codigo" inputmode="numeric" value="${esc(v.codigo||'')}" autocomplete="off" placeholder="Sin código"><button data-act="scan" data-id="campo">Leer</button></div></div>
   <p id="e-err" class="hint" style="color:var(--bad)"></p>
   <button class="cta" data-act="guardar">Guardar</button>
   ${p?`<button class="ghost bad" data-act="eliminar" data-id="${esc(p.id)}">Eliminar producto</button>`:''}
@@ -864,7 +864,7 @@ function onCode(code,force){
   const now=Date.now();if(!force&&code===SC.last&&now-SC.lastT<2500)return;
   SC.last=code;SC.lastT=now;try{navigator.vibrate?.(60)}catch(e){}
   const p=byCode(code),mode=SC.mode;
-  if(mode==='campo'){stopScan();const i=$('#e-codigo');if(i)i.value=code;return}
+  if(mode==='campo'){stopScan();if(p&&p.id!==ui.edit?.id){ui.after=null;editSheet(p.id);toast(`Ese código ya es de «${p.nombre}». Aquí lo tiene.`);return}const i=$('#e-codigo');if(i)i.value=code;return}
   if(mode==='vender'&&p){
     S.cart[p.id]=(S.cart[p.id]||0)+1;save();render();
     $('#smsg').textContent=`Agregado: ${p.nombre} (${S.cart[p.id]}). Cuenta: ${money(cartTotal())}`;
