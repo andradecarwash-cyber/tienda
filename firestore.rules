@@ -1,0 +1,44 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function entro() { return request.auth != null; }
+    function tienda(t) { return get(/databases/$(database)/documents/tiendas/$(t)); }
+    function esDueno(t) { return entro() && tienda(t).data.dueno == request.auth.uid; }
+    function esMiembro(t) { return entro() && exists(/databases/$(database)/documents/tiendas/$(t)/miembros/$(request.auth.uid)); }
+
+    // A qué tienda entra cada persona
+    match /usuarios/{uid} {
+      allow read, write: if entro() && request.auth.uid == uid;
+    }
+
+    // Códigos de invitación: solo el dueño los crea o los borra
+    match /codigos/{codigo} {
+      allow get: if entro();
+      allow create: if entro() && esDueno(request.resource.data.tienda);
+      allow delete: if entro() && esDueno(resource.data.tienda);
+    }
+
+    match /tiendas/{t} {
+      allow create: if entro() && request.resource.data.dueno == request.auth.uid;
+      allow get: if entro() && (resource.data.dueno == request.auth.uid || esMiembro(t));
+      allow update: if (esDueno(t) && request.resource.data.dueno == resource.data.dueno)
+                    || (esMiembro(t) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre']));
+
+      // Personas de la tienda: el dueño, o quien tenga un código válido de esta tienda
+      match /miembros/{uid} {
+        allow read: if esMiembro(t);
+        allow create: if entro() && uid == request.auth.uid && (
+          (request.resource.data.rol == 'dueno' && esDueno(t)) ||
+          (request.resource.data.rol == 'ayudante'
+            && get(/databases/$(database)/documents/codigos/$(request.resource.data.codigo)).data.tienda == t));
+        allow update: if entro() && uid == request.auth.uid && request.resource.data.rol == resource.data.rol;
+        allow delete: if esDueno(t) || (entro() && uid == request.auth.uid);
+      }
+
+      // Productos, proveedores, ventas, compras y la lista de pedidos: solo las personas de la tienda
+      match /{col}/{id} {
+        allow read, write: if esMiembro(t) && col in ['productos', 'proveedores', 'ventas', 'compras', 'ajustes'];
+      }
+    }
+  }
+}
