@@ -1,7 +1,7 @@
-const V = 'tienda-v7';
+const V = 'tienda-v9';
 const CORE = ['./', './index.html', './manifest.webmanifest', './firebase-config.js', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(V).then(c => c.addAll(CORE.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -13,12 +13,19 @@ self.addEventListener('fetch', e => {
   if (r.method !== 'GET') return;
   const u = new URL(r.url);
   if (u.origin === location.origin) {
-    // Muestra lo guardado al instante y trae la versión nueva por detrás
+    // Primero busca la versión nueva; sin internet usa la guardada
     e.respondWith(caches.open(V).then(async c => {
       const key = r.mode === 'navigate' ? './index.html' : r;
-      const hit = await c.match(key, {ignoreSearch: r.mode === 'navigate'});
-      const net = fetch(r).then(res => { if (res.ok) c.put(key, res.clone()); return res; }).catch(() => hit);
-      return hit || net;
+      const net = fetch(r.mode === 'navigate' ? new Request('./index.html', {cache: 'no-cache'}) : new Request(r, {cache: 'no-cache'}))
+        .then(res => { if (res.ok) c.put(key, res.clone()); return res; });
+      const espera = new Promise(ok => setTimeout(ok, 4000));
+      try {
+        const res = await Promise.race([net, espera.then(() => { throw 0; })]);
+        return res;
+      } catch (_) {
+        const hit = await c.match(key, {ignoreSearch: r.mode === 'navigate'});
+        return hit || net;
+      }
     }));
   } else if (EXTERNOS(u)) {
     e.respondWith(caches.open(V).then(async c => {
