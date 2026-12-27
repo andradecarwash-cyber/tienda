@@ -47,7 +47,9 @@ header{flex:none}
 .tit h1{font-size:26px;letter-spacing:-.01em}
 #hoy{color:var(--mut);font-size:14px}
 .chip{background:var(--card);border-radius:16px;padding:7px 12px;text-align:right;line-height:1.15;flex:none}
-.chip b{display:block;font-size:17px;color:var(--ok)}.chip span{font-size:12px;color:var(--mut)}
+.chip b{display:block;font-size:17px;color:var(--ok)}
+button.chip{border:0;min-height:0;display:block;font-weight:400;cursor:pointer}
+.shd{display:flex;justify-content:space-between;align-items:center;gap:10px}.shd button{width:48px;min-height:48px;padding:0;border-radius:50%;font-size:22px}.chip span{font-size:12px;color:var(--mut)}
 .gear{width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;flex:none;background:var(--card);border:0;color:var(--mut)}
 main{max-width:1100px;margin:0 auto;padding:4px 16px 210px}
 .view[hidden]{display:none}
@@ -69,7 +71,8 @@ main{max-width:1100px;margin:0 auto;padding:4px 16px 210px}
 .cqty{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:6px;background:var(--soft);border-radius:14px;padding:3px}
 .cqty button{width:46px;height:46px;min-height:46px;padding:0;border:0;border-radius:11px;background:var(--card);font-size:24px;font-weight:800;color:var(--ink)}
 .cqty b{font-size:20px;font-family:var(--fh);min-width:24px;text-align:center}
-.vacio,.venta-act,.scanotro{grid-column:1/-1}
+.vacio,.venta-act,.scanotro,.hoy-inline{grid-column:1/-1}
+.hoy-inline{margin-top:10px}.hoy-inline h2{margin:18px 0 10px}
 .vacio{display:flex;flex-direction:column;align-items:center;gap:12px;padding:6vh 0 0;text-align:center}
 .scanbig{flex-direction:column;gap:14px;width:100%;max-width:420px;min-height:220px;border-radius:28px;font-size:22px}
 .scanbig svg.ico{width:84px;height:84px}
@@ -365,7 +368,7 @@ details[open]{display:flex;flex-direction:column;gap:8px}
 </defs></svg>
 <header><div class="awn"></div><div class="hin">
   <div class="tit"><h1 id="t-nombre">Mini Market Niña Lila</h1><small id="hoy"></small></div>
-  <div class="chip"><b id="t-hoy">$0.00</b><span>vendido hoy</span></div>
+  <button class="chip" data-act="hoy-lista" aria-label="Ver lo vendido hoy"><b id="t-hoy">$0.00</b><span>vendido hoy ›</span></button>
     <button class="gear" data-act="ajustes" aria-label="Nombre de la tienda y tema"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div></header>
 
@@ -616,7 +619,7 @@ function rVender(){
     return;
   }
   const ids=Object.keys(S.cart).filter(id=>P(id)&&S.cart[id]>0);
-  if(!ids.length){$('#grid').innerHTML=`<div class="vacio"><button class="scanbig cta" data-act="scan" data-id="vender"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>Leer código para vender</button><p class="hint">Si el producto no trae código, búsquelo arriba.</p></div>`;return}
+  if(!ids.length){$('#grid').innerHTML=`<div class="vacio"><button class="scanbig cta" data-act="scan" data-id="vender"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>Leer código para vender</button><p class="hint">Si el producto no trae código, búsquelo arriba.</p></div><div class="hoy-inline" id="hoy-lista"><h2>Vendido hoy</h2>${hoyHTML()}</div>`;return}
   $('#grid').innerHTML=`<div class="venta-act rows">${ids.map(id=>{const p=P(id),c=S.cart[id],e=esc(id);return`<div class="row${pop===id?' nuevo':''}">${thumb(p)}<span><strong>${esc(p.nombre)}</strong><small>${money(p.precio)} c/u · ${money(p.precio*c)}</small></span><span class="cqty"><button data-act="cmenos" data-id="${e}" aria-label="Uno menos">−</button><b>${c}</b><button data-act="cmas" data-id="${e}" aria-label="Uno más">+</button></span></div>`}).join('')}</div><button class="wide scanotro" data-act="scan" data-id="vender"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>Leer otro código</button>`;
 }
 function rProductos(){
@@ -692,6 +695,12 @@ let tT=null;
 function toast(msg,label,fn){const t=$('#toast');t.innerHTML=`<div><span>${esc(msg)}</span>${label?`<button data-act="toast">${esc(label)}</button>`:''}</div>`;ui.toastFn=fn;clearTimeout(tT);tT=setTimeout(()=>{t.innerHTML=''},label?7000:3200)}
 const stepper=(id,v,label)=>`<div class="step"><button type="button" data-act="menos" data-id="${id}" aria-label="Menos">−</button><input id="${id}" inputmode="numeric" value="${v}" aria-label="${esc(label)}"><button type="button" data-act="mas" data-id="${id}" aria-label="Más">+</button></div>`;
 
+function hoyHTML(){
+  const a=suma(sod()),vs=S.sales.filter(x=>x.t>=sod()).sort((x,y)=>y.t-x.t),varios=new Set(vs.map(x=>x.por||'')).size>1;
+  return`<div class="figs"><div class="fig main"><span>Vendió hoy</span><b>${money(a.v)}</b><small>${plural(a.n,'venta','ventas')}</small></div><div class="fig gan"><span>Ganó hoy</span><b>${money(a.g)}</b><small>${a.v?Math.round(a.g/a.v*100)+'% de lo vendido':'—'}</small></div></div>
+  <div>${vs.length?vs.map(x=>{const tot=x.items.reduce((t,i)=>t+i.q*i.pr,0);return`<div class="venta"><p><b>${money(tot)}</b> · ${esc(x.items.map(i=>i.q+' '+i.n).join(', '))}<br><small class="hint">${esc(hora(x.t)+(x.por&&varios?' · '+x.por:''))}</small></p><button class="ghost" data-act="hanular" data-id="${esc(x.id)}">Anular</button></div>`}).join(''):'<p class="hint">Todavía no hay ventas hoy.</p>'}</div>`;
+}
+function hoySheet(){open(`<div class="shd"><h2>Vendido hoy</h2><button class="ghost" data-act="cerrar" aria-label="Cerrar">×</button></div>${hoyHTML()}`,'hoy')}
 function cuentaSheet(){
   const ids=Object.keys(S.cart).filter(id=>P(id));
   if(!ids.length){close();return}
@@ -948,6 +957,8 @@ const A={
   tab:id=>{ui.tab=id;render();scrollTo(0,0)},
   add:id=>{if(S.cart[id]){delete S.cart[id];save();render()}else addToCart(id)},
   cmas:id=>addToCart(id),
+  'hoy-lista':()=>{if(ui.sheet==='hoy'){close();return}if(ui.tab==='vender'&&!cartN()&&!$('#q-vender').value&&$('#hoy-lista')){$('#hoy-lista').scrollIntoView({behavior:'smooth',block:'start'});return}hoySheet()},
+  hanular:id=>{ui.desde=ui.sheet;const s=S.sales.find(x=>x.id===id);if(!s)return;ask('¿Anular esta venta?',`${s.items.map(i=>i.q+' '+i.n).join(', ')}. Los productos vuelven a las existencias.`,'Sí, anular',()=>{const des=ui.desde;anular(id);if(des==='hoy')hoySheet()},true)},
   vadd:id=>{addToCart(id);const q=$('#q-vender');q.value='';render()},
   cmenos:id=>{const q=(S.cart[id]||0)-1;if(q<=0)delete S.cart[id];else S.cart[id]=q;save();render()},
   'ver-cuenta':()=>cuentaSheet(),
