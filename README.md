@@ -1,4 +1,6 @@
-# Control de la tienda
+# Mini Market Niña Lila
+
+Control de la tienda
 
 App para llevar la tienda desde el celular o la tablet: productos con foto y código de barras, ventas, ganancia, compras por mayoreo y pedidos a proveedores por WhatsApp. Se instala como app, funciona sin internet y comparte los datos entre las personas de la tienda.
 

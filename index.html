@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Control de la tienda</title>
+<title>Mini Market Niña Lila</title>
+<meta name="apple-mobile-web-app-title" content="Niña Lila">
 <meta name="theme-color" content="#e8392b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -566,7 +567,7 @@ const luText=i=>(i.q?plu(i.q,i.p.pres).replace(/^\d+ /,'')+(i.uds>1?' de '+i.uds
 function saludo(){const h=new Date().getHours();return h<12?'Buenos días':h<18?'Buenas tardes':'Buenas noches'}
 function pedidoTexto(g){
   const sel=g.items.filter(i=>i.q>0),nota=(S.notas[g.key]||'').trim(),t=S.tienda.trim();
-  let m=`${saludo()}. Le escribo de ${t?t:'la tienda'}. Le quería hacer este pedido:\n\n`;
+  let m=`${saludo()}. Le escribo de ${t?t:'Mini Market Niña Lila'}. Le quería hacer este pedido:\n\n`;
   m+=sel.map(i=>`• ${i.p.nombre}: ${plu(i.q,i.p.pres)}`).join('\n');
   if(nota)m+='\n\n'+nota;
   return m+'\n\nMuchas gracias.';
@@ -583,7 +584,7 @@ function render(){
 }
 function rHeader(){
   document.body.dataset.tema=TEMAS[S.tema]?S.tema:'mercadito';
-  $('#t-nombre').textContent=S.tienda.trim()||'Mi tienda';
+  $('#t-nombre').textContent=S.tienda.trim()||'Mini Market Niña Lila';
   $('#t-hoy').textContent=money(suma(sod()).v);
 }
 function rCuenta(){
@@ -763,7 +764,7 @@ const TEMAS={noche:'Noche',mercadito:'Mercadito',blanco:'Blanco'};
 function ajustesSheet(primera){
   open(`<h2>${primera?'¿Cómo quiere que se vea?':'Nombre y tema'}</h2>
   <div class="temas">${Object.entries(TEMAS).map(([k,l])=>`<button class="tema" data-act="tema" data-id="${k}" aria-pressed="${document.body.dataset.tema===k}"><span class="sw ${k}"><i></i><i></i><i></i></span>${l}</button>`).join('')}</div>
-  <label class="fld">Nombre de la tienda<input id="tienda" value="${esc(S.tienda)}" placeholder="Ej. Tienda La Esquina" autocomplete="off"></label>
+  <label class="fld">Nombre de la tienda<input id="tienda" value="${esc(S.tienda)}" placeholder="Mini Market Niña Lila" autocomplete="off"></label>
   <button class="cta" data-act="cerrar">Listo</button>`,'ajustes');
 }
 function provSheet(id){
@@ -1053,7 +1054,7 @@ function gate(modo,msg=''){
     config:`${logo}<h1>Falta conectar la base de datos</h1><p>Este paso lo hace Juan una sola vez.</p>`,
     carga:`${logo}<p>Cargando…</p>`,
     sinred:`${logo}<h1>Sin internet</h1><p>La primera vez se necesita internet. Después la app funciona sin internet.</p><button class="cta" data-act="g-reintentar">Intentar otra vez</button>`,
-    entrar:`${logo}<h1>Control de la tienda</h1>
+    entrar:`${logo}<h1>Mini Market Niña Lila</h1>
       ${urlCodigo?'':`<button class="cta" data-act="g-google">Soy el dueño: entrar con Google</button>`}
       <button class="${urlCodigo?'cta':'blue'}" data-act="g-tengo">Tengo un código de la tienda</button>
       ${urlCodigo?`<button class="linkb" data-act="g-google">Soy el dueño: entrar con Google</button>`:''}
@@ -1065,7 +1066,7 @@ function gate(modo,msg=''){
       <p class="err" id="g-err">${esc(msg)}</p>
       <button class="linkb" data-act="g-salir">Volver</button>`,
     crear:`${logo}<h1>Su tienda</h1><p>Hola${me?.displayName?', '+esc(me.displayName.split(' ')[0]):''}. Póngale nombre a la tienda.</p>
-      <label class="fld">Nombre de la tienda<input id="g-tienda" autocomplete="off" placeholder="Ej. Tienda La Esquina"></label>
+      <label class="fld">Nombre de la tienda<input id="g-tienda" autocomplete="off" value="Mini Market Niña Lila"></label>
       <button class="cta" data-act="g-crear">Crear la tienda</button>
       <button class="blue" data-act="g-tengo">Me invitaron con un código</button>
       <p class="err" id="g-err">${esc(msg)}</p>
