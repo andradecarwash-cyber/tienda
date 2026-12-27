@@ -415,6 +415,7 @@ details[open]{display:flex;flex-direction:column;gap:8px}
     <button data-act="personas" id="btn-pers">Personas e invitación</button>
     <button data-act="instalar" id="btn-inst" hidden>Instalar en este aparato</button>
     <button data-act="copia">Copiar copia de seguridad</button>
+    <button data-act="ag-pegar" id="btn-ag">Agregar lista de productos</button>
     <button data-act="pegar" id="btn-pegar">Pasar datos de la prueba</button>
     <button class="ghost" data-act="salir">Salir</button>
   </div>
@@ -501,7 +502,7 @@ function listen(){
   stopListen();loaded={};
   const t=F.doc(db,'tiendas',TID),hasta=sod(Date.now(),100);
   const fail=e=>{console.error(e);if(e.code==='permission-denied'){stopListen();localStorage.removeItem('tienda-tid-'+me.uid);gate('sinacceso')}};
-  const on=(q,fn,k)=>unsubs.push(F.onSnapshot(q,s=>{fn(s);loaded[k]=true;sched()},fail));
+  const on=(q,fn,k)=>unsubs.push(F.onSnapshot(q,s=>{fn(s);loaded[k]=true;sched();pendiente()},fail));
   on(t,s=>{const d=s.data()||{};if(document.activeElement?.id!=='tienda')S.tienda=d.nombre||'';S.dueno=d.dueno||'';S.codigo=d.codigo||''},'t');
   on(col('productos'),q=>{S.products=q.docs.map(d=>normP({id:d.id,...d.data()}))},'p');
   on(col('proveedores'),q=>{S.proveedores=q.docs.map(d=>({id:d.id,...d.data()}))},'v');
@@ -513,7 +514,8 @@ function listen(){
 }
 function stopListen(){for(const u of unsubs)try{u()}catch(e){}unsubs=[]}
 const P=id=>S.products.find(p=>p.id===id);
-const byCode=c=>{c=String(c||'').trim();return c?S.products.find(p=>p.codigo&&p.codigo===c):null};
+const codes=p=>String(p?.codigo||'').split(/[\s,;]+/).filter(Boolean);
+const byCode=c=>{c=String(c||'').trim();return c?S.products.find(p=>codes(p).includes(c)):null};
 
 /* ---------- ejemplos ---------- */
 const sh=(cx,rx)=>`<ellipse cx="${cx}" cy="91" rx="${rx}" ry="3.6" fill="#000" opacity=".14"/>`;
@@ -694,7 +696,7 @@ function rCuentas(){
   $('#top').innerHTML=top.length?top.map(([id,r])=>`<div class="toprow">${thumb(P(id)||{nombre:r.n})}<div><strong>${esc(P(id)?.nombre||r.n)}</strong> <span class="hint">${r.q} vendidos · ganó ${money(r.g)}</span><div class="meter"><i style="width:${r.q/tm*100}%"></i></div></div></div>`).join(''):'<p class="hint">Todavía no hay ventas en este tiempo.</p>';
   const vs=S.sales.filter(s=>s.t>=R.from).sort((x,y)=>y.t-x.t).slice(0,30);
   $('#ventas').innerHTML=vs.length?vs.map(s=>{const tot=s.items.reduce((x,i)=>x+i.q*i.pr,0);return`<div class="venta"><p><b>${money(tot)}</b> · ${esc(s.items.map(i=>i.q+' '+i.n).join(', '))}<br><small class="hint">${esc((ui.per==='hoy'?'':fecha(s.t)+', ')+hora(s.t)+(s.por?' · '+s.por:''))}</small></p><button class="ghost" data-act="anular" data-id="${esc(s.id)}">Anular</button></div>`}).join(''):'<p class="hint">Sin ventas todavía.</p>';
-  $('#btn-pers').hidden=!esDueno();$('#btn-pegar').hidden=!esDueno();$('#btn-inst').hidden=!ui.inst;
+  $('#btn-pers').hidden=!esDueno();$('#btn-pegar').hidden=!esDueno();$('#btn-ag').hidden=!esDueno();$('#btn-inst').hidden=!ui.inst;
   $('#quien').textContent='Entró como '+(miNombre()||'ayudante')+(esDueno()?' (dueño)':'')+'. Los datos se comparten con las personas de la tienda y se guardan también sin internet.';
 }
 
@@ -783,7 +785,7 @@ function guardar(){
   const err=$('#e-err');
   if(!nombre){err.textContent='Escriba el nombre del producto.';$('#e-nombre').focus();return}
   if(!(precio>0)){err.textContent='Escriba el precio de venta.';$('#e-precio').focus();return}
-  const dup=codigo&&S.products.find(p=>p.codigo===codigo&&p.id!==e.id);
+  const cs=codes({codigo}),dup=cs.length&&S.products.find(p=>p.id!==e.id&&codes(p).some(x=>cs.includes(x)));
   if(dup){err.textContent=`Ese código ya es de «${dup.nombre}».`;return}
   const pres=$('#e-pres').value.trim()||'Unidad',uds=isUnidad(pres)?1:Math.max(1,int($('#e-uds').value));
   let prov=$('#e-prov').value;const npn=$('#np-nombre').value.trim();
@@ -901,7 +903,7 @@ function onCode(code,force){
   const now=Date.now();if(!force&&code===SC.last&&now-SC.lastT<2500)return;
   SC.last=code;SC.lastT=now;try{navigator.vibrate?.(60)}catch(e){}
   const p=byCode(code),mode=SC.mode;
-  if(mode==='campo'){stopScan();if(p&&p.id!==ui.edit?.id){ui.after=null;editSheet(p.id);toast(`Ese código ya es de «${p.nombre}». Aquí lo tiene.`);return}const i=$('#e-codigo');if(i)i.value=code;return}
+  if(mode==='campo'){stopScan();if(p&&p.id!==ui.edit?.id){ui.after=null;editSheet(p.id);toast(`Ese código ya es de «${p.nombre}». Aquí lo tiene.`);return}const i=$('#e-codigo');if(i){const ya=codes({codigo:i.value});if(ya.length&&!ya.includes(code)){i.value=ya.concat(code).join(' ');toast('Se agregó el segundo código. Los dos sirven.')}else if(!ya.length)i.value=code}return}
   if(mode==='vender'&&p){
     S.cart[p.id]=(S.cart[p.id]||0)+1;save();render();
     $('#smsg').textContent=`Agregado: ${p.nombre} (${S.cart[p.id]}). Cuenta: ${money(cartTotal())}`;
@@ -915,7 +917,19 @@ function onCode(code,force){
     return;
   }
   ui.after=mode==='vender'?'vender':mode==='compra'?'compra':null;
-  ask('Este código no está guardado',`Código ${code}. ¿Quiere agregarlo como producto nuevo? Le pedirá foto, nombre, costo y precio.`,'Sí, agregar producto',()=>editSheet(null,{codigo:code}));
+  ui.asig={code,mode};
+  open(`<h2>Este código no está guardado</h2><p>Código ${esc(code)}.</p><button class="blue" data-act="cod-nuevo">Es un producto nuevo</button><button data-act="cod-asig">Es de un producto que ya está</button><button class="ghost" data-act="cerrar">Volver</button>`,'codigo');
+}
+function asigSheet(){
+  open(`<h2>¿De cuál producto es?</h2><p class="hint">Código ${esc(ui.asig?.code||'')}. Primero salen los que no tienen código.</p><input id="as-q" type="search" placeholder="Buscar" autocomplete="off"><div id="as" class="rows"></div><button class="ghost" data-act="cerrar">Volver</button>`,'asig');
+  rAsig();
+}
+function rAsig(){const q=norm($('#as-q')?.value);const el=$('#as');if(!el)return;el.innerHTML=S.products.filter(p=>!q||norm(p.nombre).includes(q)).sort((a,b)=>(!!a.codigo-!!b.codigo)||a.nombre.localeCompare(b.nombre,'es')).slice(0,80).map(p=>`<button class="row" data-act="asig" data-id="${esc(p.id)}">${thumb(p)}<span><strong>${esc(p.nombre)}</strong><small>${p.codigo?'Ya tiene código':'Sin código'}</small></span><span></span></button>`).join('')||'<p class="hint">No se encontró.</p>'}
+function asignar(id){
+  const p=P(id),a=ui.asig;if(!p||!a)return;ui.asig=null;
+  p.codigo=codes(p).concat(a.code).join(' ');dbProd(p);close();
+  if(a.mode==='vender')addToCart(p.id);else if(a.mode==='compra'){addBuyLine(p);buySheet()}
+  toast(`Código guardado en «${p.nombre}»`);render();
 }
 
 /* ---------- acciones ---------- */
@@ -1005,6 +1019,12 @@ const A={
   'b-add':()=>pickSheet(),
   'b-back':()=>buySheet(),
   pick:id=>{addBuyLine(P(id));buySheet()},
+  'cod-nuevo':()=>{const a=ui.asig||{};ui.after=a.mode==='vender'?'vender':a.mode==='compra'?'compra':null;editSheet(null,{codigo:a.code})},
+  'cod-asig':()=>asigSheet(),
+  asig:id=>asignar(id),
+  'ag-pegar':()=>open(`<h2>Agregar lista de productos</h2><p class="hint">Pegue aquí la lista que le preparé.</p><textarea id="ag-txt" style="min-height:160px"></textarea><p id="ag-err" class="hint" style="color:var(--bad)"></p><button class="blue" data-act="ag-leer">Ver la lista</button><button class="ghost" data-act="cerrar">Cancelar</button>`,'ag-pegar'),
+  'ag-leer':()=>{const d=leerLista($('#ag-txt').value);if(!d){$('#ag-err').textContent='Eso no parece una lista de productos.';return}agregarSheet(d)},
+  'ag-ok':()=>agregarLista(),
   'b-del':i=>{ui.buy.splice(+i,1);buySheet()},
   'b-m':(i,b)=>{const l=ui.buy[+i];if(!l||l.m===b.dataset.m)return;const p=P(l.p);l.m=b.dataset.m;l.c=lineCost(p,l.m);buySheet()},
   'b-save':()=>saveBuy(),
@@ -1036,6 +1056,7 @@ document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='q-vender'||t.id==='q-prod')render();
   else if(t.id==='pk-q')rPick();
+  else if(t.id==='as-q')rAsig();
   else if(t.id==='paga')vuelto();
   else if(['e-precio','e-costo','e-cpres','e-uds'].includes(t.id))gana();
   else if(t.dataset?.meta){const v=Math.round(num(t.value));S.metas={...(S.metas||{}),[t.dataset.meta]:v>0&&v<95?v:undefined};saveMetas()}
@@ -1091,6 +1112,55 @@ async function importar(d,P0,V0,S0,B0){
   try{for(let i=0;i<ops.length;i+=400){const b=F.writeBatch(db);ops.slice(i,i+400).forEach(f=>f(b));await b.commit()}toast('Datos pasados')}
   catch(e){console.error(e);toast('No se pudieron pasar todos los datos. Revise el internet e intente otra vez.')}
 }
+
+/* ---------- agregar lista de productos (facturas) ---------- */
+function leerLista(t){
+  t=String(t||'').trim();let d=null;
+  try{d=JSON.parse(t)}catch(e){try{const m=t.match(/agregar=([A-Za-z0-9_\-]+)/);const b=(m?m[1]:t).replace(/-/g,'+').replace(/_/g,'/');const bin=atob(b);d=JSON.parse(typeof TextDecoder==='function'?new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0))):decodeURIComponent(escape(bin)))}catch(e2){d=null}}
+  return d&&d.tipo==='productos'&&Array.isArray(d.items)?d:null;
+}
+function yaEsta(it){
+  for(const c of codes({codigo:it.cod})){const p=byCode(c);if(p)return p}
+  return S.products.find(p=>norm(p.nombre)===norm(it.n))||null;
+}
+function costoDe(it){return it.uds>1&&it.cp>0?r4(it.cp/it.uds):r4(+it.cd||0)}
+function agregarSheet(d){
+  ui.lista=d;
+  const nuevos=d.items.filter(i=>!yaEsta(i)),ya=d.items.length-nuevos.length;
+  const fila=i=>{const c=costoDe(i);return`<div class="venta"><p><b>${esc(i.n)}</b><br><small class="hint">${i.uds>1?`${esc(i.pres)} de ${i.uds}: ${money(i.cp)} · `:''}cuesta ${money3(c)} cada uno · ${i.q} en existencia · ${esc(i.prov||'')}</small>${i.nota?`<br><small style="color:var(--bad)">Revisar: ${esc(i.nota)}</small>`:''}</p><b>${money(sugerido(c,i.tipo))}</b></div>`};
+  open(`<h2>${nuevos.length?'Agregar '+plural(nuevos.length,'producto','productos'):'Ya están todos'}</h2>
+  <p class="hint">${ya?`${plural(ya,'producto ya estaba','productos ya estaban')} y no se tocan. `:''}La existencia es lo que entró en la última compra; corríjala cuando cuente. A la derecha, el precio sugerido.</p>
+  <label class="fld" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="ag-sug" checked style="width:24px;height:24px"> Ponerles el precio sugerido (lo puede cambiar después)</label>
+  ${nuevos.length?`<button class="blue" data-act="ag-ok">Agregar ${plural(nuevos.length,'producto','productos')}</button>`:''}
+  <div>${nuevos.map(fila).join('')||'<p class="hint">Todos ya estaban.</p>'}</div>
+  ${nuevos.length>6?`<button class="blue" data-act="ag-ok">Agregar ${plural(nuevos.length,'producto','productos')}</button>`:''}
+  <button class="ghost" data-act="cerrar">Cancelar</button>`,'agregar');
+}
+async function agregarLista(){
+  const d=ui.lista;if(!d)return;ui.lista=null;
+  const sug=$('#ag-sug')?.checked!==false;close();
+  const nuevos=d.items.filter(i=>!yaEsta(i));if(!nuevos.length)return;
+  toast('Agregando productos…');
+  const ops=[],provId={};
+  for(const v of S.proveedores)provId[norm(v.nombre)]=v.id;
+  for(const i of nuevos){const k=norm(i.prov);if(i.prov&&!provId[k]){const v={id:uid(),nombre:i.prov,wa:''};provId[k]=v.id;S.proveedores.push(v);ops.push(b=>b.set(ref('proveedores',v.id),{nombre:v.nombre,wa:''}))}}
+  for(const i of nuevos){
+    const uds=Math.max(1,+i.uds||1),costo=costoDe(i),q=Math.max(0,Math.round(+i.q||0));
+    const p=normP({id:uid(),tipo:i.tipo||'otros',nombre:String(i.n||'').trim(),precio:sug?sugerido(costo,i.tipo):0,costo,costoDet:r4(+i.cd||0),costoPres:uds>1?r2(+i.cp||0):0,stock:q,min:uds>1?uds:Math.max(2,Math.round(q/4)),codigo:codes({codigo:i.cod}).join(' '),foto:'',pres:uds>1?(i.pres||'Paquete'):'Unidad',uds,prov:provId[norm(i.prov)]||'',art:''});
+    if(!p.nombre)continue;
+    ops.push(b=>b.set(ref('productos',p.id),prodData(p)));
+  }
+  try{for(let k=0;k<ops.length;k+=400){const b=F.writeBatch(db);ops.slice(k,k+400).forEach(f=>f(b));await b.commit()}toast(`Listo: ${plural(nuevos.length,'producto agregado','productos agregados')}`);ui.tab='productos';render()}
+  catch(e){console.error(e);toast('No se pudieron agregar todos. Revise el internet e intente otra vez.')}
+}
+function pendiente(){
+  if(!ui.pendLista||!(loaded.t&&loaded.p&&loaded.v))return;
+  const d=ui.pendLista;ui.pendLista=null;try{sessionStorage.removeItem('tienda-lista')}catch(e){}
+  if(!esDueno()){toast('Solo el dueño puede agregar la lista de productos.');return}
+  setTimeout(()=>agregarSheet(d),300);
+}
+{const h=location.hash;let t='';if(/^#agregar=/.test(h)){t=h;history.replaceState(null,'',location.pathname+location.search);try{sessionStorage.setItem('tienda-lista',t)}catch(e){}}else{try{t=sessionStorage.getItem('tienda-lista')||''}catch(e){}}
+ if(t){const d=leerLista(t);if(d)ui.pendLista=d}}
 
 /* ---------- entrada ---------- */
 const hoyTxt=()=>new Date().toLocaleDateString('es-SV',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase());
