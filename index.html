@@ -469,12 +469,12 @@ const plural=(n,a,b)=>n+' '+(n===1?a:b);
 const safeImg=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp|svg\+xml)[;,]/.test(s)?s:'';
 
 /* ---------- datos ---------- */
-const BLANK=()=>({v:3,tema:'',products:[],sales:[],buys:[],cart:{},lista:{w:'',q:{}},proveedores:[],notas:{},tienda:'',miembros:{},dueno:'',codigo:''});
+const BLANK=()=>({v:3,tema:'',products:[],sales:[],buys:[],cart:{},rap:[],lista:{w:'',q:{}},proveedores:[],notas:{},tienda:'',miembros:{},dueno:'',codigo:''});
 let S=BLANK();
 const ui={tab:'vender',per:'semana',filtro:'todos',edit:null,buy:[],after:null,onYes:null,sheet:null,lastSale:null};
 /* datos de este aparato: cuenta abierta y tema */
 const LK='tienda-local';
-function save(){try{localStorage.setItem(LK,JSON.stringify({tema:S.tema,carts:{...(loc().carts||{}),[TID||'_']:S.cart}}))}catch(e){}}
+function save(){try{localStorage.setItem(LK,JSON.stringify({tema:S.tema,carts:{...(loc().carts||{}),[TID||'_']:S.cart},raps:{...(loc().raps||{}),[TID||'_']:S.rap||[]}}))}catch(e){}}
 function loc(){try{return JSON.parse(localStorage.getItem(LK)||'{}')}catch(e){return{}}}
 
 /* ---------- Firebase ---------- */
@@ -576,8 +576,8 @@ function quedan(p,st){
   return t;
 }
 const thumb=(p,cls='ph')=>{const f=safeImg(p?.foto);return`<span class="${cls}"${pvars(p)}>${f?`<img src="${esc(f)}" alt="" loading="lazy">`:DIB[p?.art]?dib(p.art):`<b>${esc((p?.nombre||'?').trim().charAt(0).toUpperCase())}</b>`}</span>`};
-const cartN=()=>Object.values(S.cart).reduce((a,b)=>a+b,0);
-const cartTotal=()=>Object.entries(S.cart).reduce((a,[id,q])=>a+(P(id)?.precio||0)*q,0);
+const cartN=()=>Object.values(S.cart).reduce((a,b)=>a+b,0)+(S.rap||[]).length;
+const cartTotal=()=>Object.entries(S.cart).reduce((a,[id,q])=>a+(P(id)?.precio||0)*q,0)+(S.rap||[]).reduce((a,r)=>a+r.pr,0);
 function weekKey(){const d=new Date(sod());const dow=(d.getDay()+6)%7;return dkey(sod(d.getTime(),dow))}
 function listaItems(){
   if(S.lista.w!==weekKey())S.lista={w:weekKey(),q:{}};
@@ -632,9 +632,12 @@ function rVender(){
     return;
   }
   const ids=Object.keys(S.cart).filter(id=>P(id)&&S.cart[id]>0);
-  if(!ids.length){$('#grid').innerHTML=`<div class="vacio"><button class="scanbig cta" data-act="scan" data-id="vender"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>Leer código para vender</button><p class="hint">Si el producto no trae código, búsquelo arriba.</p></div><div class="hoy-inline" id="hoy-lista"><h2>Vendido hoy</h2>${hoyHTML()}</div>`;return}
-  $('#grid').innerHTML=`<div class="venta-act rows">${ids.map(id=>{const p=P(id),c=S.cart[id],e=esc(id);return`<div class="row${pop===id?' nuevo':''}">${thumb(p)}<span><strong>${esc(p.nombre)}</strong><small>${money(p.precio)} c/u · ${money(p.precio*c)}</small></span><span class="cqty"><button data-act="cmenos" data-id="${e}" aria-label="Uno menos">−</button><b>${c}</b><button data-act="cmas" data-id="${e}" aria-label="Uno más">+</button></span></div>`}).join('')}</div><button class="wide scanotro" data-act="scan" data-id="vender"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>Leer otro código</button>`;
+  if(!ids.length&&!(S.rap||[]).length){$('#grid').innerHTML=`<div class="vacio"><button class="scanbig cta" data-act="scan" data-id="vender"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>Leer código para vender</button><p class="hint">Si el producto no trae código, búsquelo arriba.</p><button class="wide" data-act="rapida" style="margin-top:10px">+ Venta rápida (monto suelto)</button></div><div class="hoy-inline" id="hoy-lista"><h2>Vendido hoy</h2>${hoyHTML()}</div>`;return}
+  $('#grid').innerHTML=`<div class="venta-act rows">${ids.map(id=>{const p=P(id),c=S.cart[id],e=esc(id);return`<div class="row${pop===id?' nuevo':''}">${thumb(p)}<span><strong>${esc(p.nombre)}</strong><small>${money(p.precio)} c/u · ${money(p.precio*c)}</small></span><span class="cqty"><button data-act="cmenos" data-id="${e}" aria-label="Uno menos">−</button><b>${c}</b><button data-act="cmas" data-id="${e}" aria-label="Uno más">+</button></span></div>`}).join('')}${rapRows()}</div><button class="wide scanotro" data-act="scan" data-id="vender"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>Leer otro código</button><button class="wide" data-act="rapida" style="margin-top:10px">+ Venta rápida (monto suelto)</button>`;
 }
+const rapIco0=()=>thumb({nombre:'$'});
+function rapRows(){return(S.rap||[]).map(r=>`<div class="row">${rapIco0()}<span><strong>${esc(r.n)}</strong><small>Venta rápida · ${money(r.pr)}</small></span><span><button class="ghost" data-act="rquitar" data-id="${esc(r.k)}" aria-label="Quitar">×</button></span></div>`).join('')}
+function rapidaSheet(){open(`<h2>Venta rápida</h2><p class="hint">Para lo que no está en la lista o se vende al peso. Se suma a la cuenta y a lo vendido hoy. No cuenta ganancia porque no tiene costo.</p><label class="fld">Monto<input id="rap-m" inputmode="decimal" placeholder="$" autocomplete="off"></label><label class="fld">Qué es (si quiere)<input id="rap-n" placeholder="Ej. queso por libra" autocomplete="off"></label><p id="rap-err" class="hint" style="color:var(--bad)"></p><button class="cta" data-act="rap-ok">Agregar a la cuenta</button><button class="ghost" data-act="cerrar">Cancelar</button>`,'rapida');setTimeout(()=>$('#rap-m')?.focus(),50)}
 function rProductos(){
   const q=norm($('#q-prod').value);
   const c={todos:S.products.length,pocos:S.products.filter(p=>estado(p)==='pocos').length,agotado:S.products.filter(p=>estado(p)==='agotado').length,ganapoco:S.products.filter(ganaPoco).length};
@@ -691,8 +694,8 @@ function rCuentas(){
   $('#chart').innerHTML=B.map(x=>`<div class="col" title="${esc(money(x.v)+' vendido, '+money(x.g)+' ganado')}"><div class="b" style="height:${x.v/mx*100}%"><div class="g" style="height:${x.v?Math.max(0,x.g/x.v*100):0}%"></div></div><span>${esc(x.l)}</span></div>`).join('');
   $('#chart-cap').textContent=(ui.per==='hoy'?'Por hora. ':'Por día. ')+'La barra completa es lo vendido y la parte oscura es lo que se ganó.';
   // top
-  const agg={};for(const s of S.sales){if(s.t<R.from)continue;for(const i of s.items){const r=agg[i.p]||(agg[i.p]={n:i.n,q:0,g:0,v:0});r.q+=i.q;r.g+=i.q*(i.pr-i.c);r.v+=i.q*i.pr}}
-  const top=Object.entries(agg).sort((x,y)=>y[1].q-x[1].q).slice(0,8),tm=top[0]?.[1].q||1;
+  const agg={};for(const s of S.sales){if(s.t<R.from)continue;for(const i of s.items){const k=i.p||'_r',r=agg[k]||(agg[k]={n:i.p?i.n:'Ventas rápidas',q:0,g:0,v:0});r.q+=i.q;r.g+=i.q*(i.pr-i.c);r.v+=i.q*i.pr}}
+  const top=Object.entries(agg).filter(([k])=>k!=='_r').sort((x,y)=>y[1].q-x[1].q).slice(0,8),tm=top[0]?.[1].q||1;
   $('#top').innerHTML=top.length?top.map(([id,r])=>`<div class="toprow">${thumb(P(id)||{nombre:r.n})}<div><strong>${esc(P(id)?.nombre||r.n)}</strong> <span class="hint">${r.q} vendidos · ganó ${money(r.g)}</span><div class="meter"><i style="width:${r.q/tm*100}%"></i></div></div></div>`).join(''):'<p class="hint">Todavía no hay ventas en este tiempo.</p>';
   const vs=S.sales.filter(s=>s.t>=R.from).sort((x,y)=>y.t-x.t).slice(0,30);
   $('#ventas').innerHTML=vs.length?vs.map(s=>{const tot=s.items.reduce((x,i)=>x+i.q*i.pr,0);return`<div class="venta"><p><b>${money(tot)}</b> · ${esc(s.items.map(i=>i.q+' '+i.n).join(', '))}<br><small class="hint">${esc((ui.per==='hoy'?'':fecha(s.t)+', ')+hora(s.t)+(s.por?' · '+s.por:''))}</small></p><button class="ghost" data-act="anular" data-id="${esc(s.id)}">Anular</button></div>`}).join(''):'<p class="hint">Sin ventas todavía.</p>';
@@ -716,8 +719,8 @@ function hoyHTML(){
 function hoySheet(){open(`<div class="shd"><h2>Vendido hoy</h2><button class="ghost" data-act="cerrar" aria-label="Cerrar">×</button></div>${hoyHTML()}`,'hoy')}
 function cuentaSheet(){
   const ids=Object.keys(S.cart).filter(id=>P(id));
-  if(!ids.length){close();return}
-  open(`<h2>Cuenta de ahora</h2>${ids.map(id=>{const p=P(id),q=S.cart[id];return`<div class="line">${thumb(p)}<span><strong>${esc(p.nombre)}</strong><small>${money(p.precio)} c/u = ${money(p.precio*q)}</small></span><div class="step"><button data-act="cq" data-id="${esc(id)}" data-d="-1" aria-label="Menos">−</button><input data-cq="${esc(id)}" inputmode="numeric" value="${q}" aria-label="Cantidad" style="width:60px"><button data-act="cq" data-id="${esc(id)}" data-d="1" aria-label="Más">+</button></div></div>`}).join('')}
+  if(!ids.length&&!(S.rap||[]).length){close();return}
+  open(`<h2>Cuenta de ahora</h2>${ids.map(id=>{const p=P(id),q=S.cart[id];return`<div class="line">${thumb(p)}<span><strong>${esc(p.nombre)}</strong><small>${money(p.precio)} c/u = ${money(p.precio*q)}</small></span><div class="step"><button data-act="cq" data-id="${esc(id)}" data-d="-1" aria-label="Menos">−</button><input data-cq="${esc(id)}" inputmode="numeric" value="${q}" aria-label="Cantidad" style="width:60px"><button data-act="cq" data-id="${esc(id)}" data-d="1" aria-label="Más">+</button></div></div>`}).join('')}${(S.rap||[]).map(r=>`<div class="line">${rapIco0()}<span><strong>${esc(r.n)}</strong><small>Venta rápida · ${money(r.pr)}</small></span><button class="ghost" data-act="rquitar" data-id="${esc(r.k)}" aria-label="Quitar">×</button></div>`).join('')}
   <div class="tot"><span>Total</span><span id="c-tot">${money(cartTotal())}</span></div>
   <label class="fld">¿Con cuánto le pagan? (para el vuelto)<input id="paga" inputmode="decimal" placeholder="Ej. 5" autocomplete="off"></label>
   <p id="vuelto" class="hint"></p>
@@ -941,12 +944,13 @@ function addToCart(id){
   render();
 }
 function cobrar(){
-  const items=Object.entries(S.cart).map(([id,q])=>{const p=P(id);return p&&q>0?{p:id,n:p.nombre,q,pr:p.precio,c:p.costo}:null}).filter(Boolean);
+  const prods=Object.entries(S.cart).map(([id,q])=>{const p=P(id);return p&&q>0?{p:id,n:p.nombre,q,pr:p.precio,c:p.costo}:null}).filter(Boolean);
+  const items=prods.concat((S.rap||[]).map(r=>({p:'',n:r.n,q:1,pr:r.pr,c:r.pr})));
   if(!items.length)return close();
   const sale={id:uid(),t:Date.now(),items};
-  for(const i of items){const p=P(i.p);p.stock=Math.max(0,p.stock-i.q)}
-  sale.por=miNombre();S.sales.push(sale);S.cart={};save();close();render();
-  {const b=F.writeBatch(db);b.set(ref('ventas',sale.id),{t:sale.t,items:sale.items,por:sale.por});for(const i of items)b.update(ref('productos',i.p),{stock:F.increment(-i.q)});W(b.commit())}
+  for(const i of prods){const p=P(i.p);p.stock=Math.max(0,p.stock-i.q)}
+  sale.por=miNombre();S.sales.push(sale);S.cart={};S.rap=[];save();close();render();
+  {const b=F.writeBatch(db);b.set(ref('ventas',sale.id),{t:sale.t,items:sale.items,por:sale.por});for(const i of prods)b.update(ref('productos',i.p),{stock:F.increment(-i.q)});W(b.commit())}
   const tot=items.reduce((a,i)=>a+i.q*i.pr,0);
   toast(`Venta guardada: ${money(tot)}`,'Deshacer',()=>anular(sale.id,true));
 }
@@ -995,7 +999,7 @@ const A={
   cq:(id,b)=>{const q=(S.cart[id]||0)+(+b.dataset.d);if(q<=0)delete S.cart[id];else S.cart[id]=q;save();render();cuentaSheet()},
   cobrar:()=>cobrar(),
   seguir:()=>close(),
-  vaciar:()=>ask('¿Vaciar la cuenta?','Se quitan los productos de esta cuenta. No se guarda ninguna venta.','Sí, vaciar',()=>{S.cart={};save();close();render()},true),
+  vaciar:()=>ask('¿Vaciar la cuenta?','Se quitan los productos de esta cuenta. No se guarda ninguna venta.','Sí, vaciar',()=>{S.cart={};S.rap=[];save();close();render()},true),
   nuevo:()=>{ui.after=null;editSheet(null)},
   editar:id=>{ui.after=null;editSheet(id)},
   guardar:()=>guardar(),
@@ -1021,6 +1025,9 @@ const A={
   pick:id=>{addBuyLine(P(id));buySheet()},
   'cod-nuevo':()=>{const a=ui.asig||{};ui.after=a.mode==='vender'?'vender':a.mode==='compra'?'compra':null;editSheet(null,{codigo:a.code})},
   'cod-asig':()=>asigSheet(),
+  rapida:()=>rapidaSheet(),
+  'rap-ok':()=>{const m=r2(num($('#rap-m').value));if(!(m>0)){$('#rap-err').textContent='Escriba el monto.';$('#rap-m').focus();return}S.rap=(S.rap||[]).concat({k:uid(),n:$('#rap-n').value.trim()||'Venta rápida',pr:m});save();close();render();toast('Agregado a la cuenta: '+money(m))},
+  rquitar:id=>{S.rap=(S.rap||[]).filter(r=>r.k!==id);save();render();if(ui.sheet==='cuenta')cuentaSheet()},
   asig:id=>asignar(id),
   'ag-pegar':()=>open(`<h2>Agregar lista de productos</h2><p class="hint">Pegue aquí el mensaje de la lista que le mandé en el chat (el que empieza con LISTA:).</p><textarea id="ag-txt" style="min-height:160px"></textarea><p id="ag-err" class="hint" style="color:var(--bad)"></p><button class="blue" data-act="ag-leer">Ver la lista</button><button class="ghost" data-act="cerrar">Cancelar</button>`,'ag-pegar'),
   'ag-leer':async()=>{const t=$('#ag-txt').value;let d=leerLista(t);if(!d)d=await leerCorta(t);if(!d){$('#ag-err').textContent=/LISTA:/.test(t)?'La lista llegó cortada. Cópiela otra vez, el mensaje completo.':'Eso no parece una lista de productos.';return}agregarSheet(d)},
@@ -1249,7 +1256,7 @@ Object.assign(A,{
 });
 function abrir(tid){
   TID=tid;try{localStorage.setItem('tienda-tid-'+me.uid,tid)}catch(e){}
-  const l=loc();S.tema=l.tema||'';S.cart=(l.carts||{})[tid]||{};
+  const l=loc();S.tema=l.tema||'';S.cart=(l.carts||{})[tid]||{};S.rap=(l.raps||{})[tid]||[];
   listen();hideGate();render();
   if(!S.tema)ajustesSheet(true);
   if(urlCodigo)history.replaceState(null,'',location.pathname);
