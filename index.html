@@ -416,7 +416,7 @@ details[open]{display:flex;flex-direction:column;gap:8px}
     <button data-act="personas" id="btn-pers">Personas e invitación</button>
     <button data-act="instalar" id="btn-inst" hidden>Instalar en este aparato</button>
     <button data-act="copia">Copiar copia de seguridad</button>
-    <button data-act="gastos">Gastos fijos y de entrega</button>
+    <button data-act="gastos" id="btn-gastos">Gastos fijos y de entrega</button>
     <button data-act="ag-pegar" id="btn-ag">Agregar lista de productos</button>
     <button data-act="pegar" id="btn-pegar">Pasar datos de la prueba</button>
     <button class="ghost" data-act="salir">Salir</button>
@@ -672,7 +672,7 @@ function rProductos(){
   const c={todos:S.products.length,pocos:S.products.filter(p=>estado(p)==='pocos').length,agotado:S.products.filter(p=>estado(p)==='agotado').length,ganapoco:S.products.filter(ganaPoco).length};
   $('#filtro').innerHTML=[['todos','Todos'],['pocos','Quedan pocos'],['agotado','Se acabaron'],['ganapoco','Ganan poco']].map(([k,l])=>`<button data-act="filtro" data-id="${k}" aria-pressed="${ui.filtro===k}">${l} ${c[k]}</button>`).join('');
   const list=S.products.filter(p=>(ui.filtro==='todos'||(ui.filtro==='ganapoco'?ganaPoco(p):estado(p)===ui.filtro))&&(!q||norm(p.nombre).includes(q)||(p.codigo||'').includes(q))).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
-  const rev=ui.filtro==='ganapoco'&&c.ganapoco?`<button class="wide blue" data-act="revisar-precios" style="margin-bottom:10px">Revisar precios de los ${c.ganapoco}</button>`:'';
+  const rev=esDueno()&&ui.filtro==='ganapoco'&&c.ganapoco?`<button class="wide blue" data-act="revisar-precios" style="margin-bottom:10px">Revisar precios de los ${c.ganapoco}</button>`:'';
   $('#plist').innerHTML=list.length?list.map(p=>{const e=estado(p),lbl=e==='agotado'?'Se acabó':e==='pocos'?'Quedan pocos':'Hay suficiente';return`<button class="row" data-act="editar" data-id="${esc(p.id)}">${thumb(p)}<span><strong>${esc(p.nombre)}</strong><small>${precioTxt(p)}${margen(p)!==null?' · gana '+Math.round(margen(p)*100)+'%':''}</small>${ganaPoco(p)?`<span class="tag pocos">Gana poco · busca ${Math.round(metaDe(p.tipo)*100)}%</span>`:''}</span><span class="qn ${e}" title="${lbl}" aria-label="${p.stock} en existencia, ${lbl}"><b>${p.stock}</b><i class="bar"><i style="width:${Math.min(100,p.stock/Math.max(1,p.min*3)*100)}%"></i></i></span></button>`}).join(''):`<p class="empty">${S.products.length?'No hay productos aquí.':'Todavía no hay productos.'}</p>`;
   if(rev)$('#plist').insertAdjacentHTML('afterbegin',rev);
 }
@@ -714,9 +714,9 @@ function rCuentas(){
   $('#periodo').innerHTML=[['hoy','Hoy'],['semana','Semana'],['mes','Mes']].map(([k,l])=>`<button data-act="per" data-id="${k}" aria-pressed="${ui.per===k}">${l}</button>`).join('');
   const R=rango(),a=suma(R.from),pv=suma(...R.prev);
   const gast=S.buys.filter(b=>b.t>=R.from).reduce((x,b)=>x+b.q*b.c,0);
-  const pct=a.v?Math.round(a.g/a.v*100):0,gm=gfMes(),dias=ui.per==='hoy'?1:Math.max(1,Math.ceil((Date.now()-R.from)/864e5)),gf=gm*dias/30;
+  const pct=a.v?Math.round(a.g/a.v*100):0,gm=esDueno()?gfMes():0,dias=ui.per==='hoy'?1:Math.max(1,Math.ceil((Date.now()-R.from)/864e5)),gf=gm*dias/30;
   $('#figs').innerHTML=`<div class="fig main"><span>Vendió</span><b>${money(a.v)}</b><small>${R.prevL}: ${money(pv.v)}</small></div><div class="fig gan"><span>Ganó</span><b>${money(a.g)}</b><small>${pct}% de lo vendido</small></div><div class="fig"><span>Ventas</span><b>${a.n}</b><small>${a.n?'Promedio '+money(a.v/a.n):'—'}</small></div><div class="fig"><span>Compró mercadería</span><b>${money(gast)}</b><small>en el mismo tiempo</small></div>${gm>0?`<div class="fig"><span>Gastos fijos</span><b>${money(gf)}</b><small>${money(gm)} al mes</small></div><div class="fig ${a.g-gf>=0?'gan':''}"><span>Le queda</span><b style="${a.g-gf<0?'color:var(--bad)':''}">${money(a.g-gf)}</b><small>ganancia menos gastos fijos</small></div>`:''}`;
-  {const d30=suma(sod(Date.now(),29)),mg=d30.v>0&&d30.g>0?d30.g/d30.v:0;$('#gf-msg').innerHTML=gm>0?`Para cubrir los gastos fijos necesita ganar <b>${money(gm/30)}</b> al día${mg?`, o sea vender unos <b>${money(gm/30/mg)}</b> al día con lo que gana hoy por cada venta`:''}.`:`<button class="linkb" data-act="gastos">Anotar los gastos fijos (luz, agua, sueldo…) para ver cuánto le queda de verdad</button>`}
+  {const d30=suma(sod(Date.now(),29)),mg=d30.v>0&&d30.g>0?d30.g/d30.v:0;$('#gf-msg').innerHTML=!esDueno()?'':gm>0?`Para cubrir los gastos fijos necesita ganar <b>${money(gm/30)}</b> al día${mg?`, o sea vender unos <b>${money(gm/30/mg)}</b> al día con lo que gana hoy por cada venta`:''}.`:`<button class="linkb" data-act="gastos">Anotar los gastos fijos (luz, agua, sueldo…) para ver cuánto le queda de verdad</button>`}
   // barras
   const now=Date.now();let B=[];
   if(ui.per==='hoy'){for(let h=6;h<=21;h++){const t=sod()+h*36e5;B.push({a:t,b:t+36e5,l:h%3===0?(h%12||12)+(h<12?' am':' pm'):''})}}
@@ -731,7 +731,7 @@ function rCuentas(){
   $('#top').innerHTML=top.length?top.map(([id,r])=>`<div class="toprow">${thumb(P(id)||{nombre:r.n})}<div><strong>${esc(P(id)?.nombre||r.n)}</strong> <span class="hint">${r.q} vendidos · ganó ${money(r.g)}</span><div class="meter"><i style="width:${r.q/tm*100}%"></i></div></div></div>`).join(''):'<p class="hint">Todavía no hay ventas en este tiempo.</p>';
   const vs=S.sales.filter(s=>s.t>=R.from).sort((x,y)=>y.t-x.t).slice(0,30);
   $('#ventas').innerHTML=vs.length?vs.map(s=>{const tot=s.items.reduce((x,i)=>x+i.q*i.pr,0);return`<div class="venta"><p><b>${money(tot)}</b> · ${esc(s.items.map(i=>i.q+' '+i.n).join(', '))}<br><small class="hint">${esc((ui.per==='hoy'?'':fecha(s.t)+', ')+hora(s.t)+(s.por?' · '+s.por:''))}</small></p><button class="ghost" data-act="anular" data-id="${esc(s.id)}">Anular</button></div>`}).join(''):'<p class="hint">Sin ventas todavía.</p>';
-  $('#btn-pers').hidden=!esDueno();$('#btn-pegar').hidden=!esDueno();$('#btn-ag').hidden=!esDueno();$('#btn-inst').hidden=!ui.inst;
+  $('#btn-pers').hidden=!esDueno();$('#btn-pegar').hidden=!esDueno();$('#btn-ag').hidden=!esDueno();$('#btn-gastos').hidden=!esDueno();$('#btn-inst').hidden=!ui.inst;
   $('#quien').textContent='Entró como '+(miNombre()||'ayudante')+(esDueno()?' (dueño)':'')+'. Los datos se comparten con las personas de la tienda y se guardan también sin internet.';
 }
 
@@ -1068,10 +1068,10 @@ const A={
   'cod-nuevo':()=>{const a=ui.asig||{};ui.after=a.mode==='vender'?'vender':a.mode==='compra'?'compra':null;editSheet(null,{codigo:a.code})},
   'cod-asig':()=>asigSheet(),
   rapida:()=>rapidaSheet(),
-  gastos:()=>gastosSheet(),
+  gastos:()=>{if(esDueno())gastosSheet()},
   'g-mas':()=>{S.gastos.ent=r4(num($('#g-ent').value));S.gastos.fijos.push({k:uid(),n:'',m:0});gastosSheet()},
   'g-ok':()=>{S.gastos.ent=r4(num($('#g-ent').value));saveGastos();close();render();toast('Gastos guardados')},
-  'revisar-precios':()=>preciosSheet(),
+  'revisar-precios':()=>{if(esDueno())preciosSheet()},
   'p-usar':id=>{const p=P(id);if(p){usarSug(p);toast(`Nuevo precio de «${p.nombre}»: ${precioTxt(p)}`)}preciosSheet();render()},
   'p-todos':()=>{const L=S.products.filter(ganaPoco);ask(`¿Cambiar ${L.length} precios?`,'A cada uno se le pone el precio sugerido. Después puede cambiar cualquiera a mano.','Sí, cambiarlos',()=>{L.forEach(usarSug);close();render();toast(`Listo: ${plural(L.length,'precio cambiado','precios cambiados')}`)})},
   'rap-ok':()=>{const m=r2(num($('#rap-m').value));if(!(m>0)){$('#rap-err').textContent='Escriba el monto.';$('#rap-m').focus();return}S.rap=(S.rap||[]).concat({k:uid(),n:$('#rap-n').value.trim()||'Venta rápida',pr:m});save();close();render();toast('Agregado a la cuenta: '+money(m))},
