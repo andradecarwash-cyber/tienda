@@ -213,12 +213,15 @@ details[open]{display:flex;flex-direction:column;gap:8px}
 /* lector */
 .scan{position:fixed;inset:0;z-index:30;background:#0b0d16;color:#fff;display:flex;flex-direction:column;gap:12px;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));font-family:var(--ff)}
 .sbox{position:relative;flex:1;min-height:200px;border-radius:18px;overflow:hidden;background:#000;display:grid;place-items:center}
-.sbox video{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
-.aim{position:relative;width:78%;height:34%;border:4px solid #fff;border-radius:14px;box-shadow:0 0 0 2000px rgb(0 0 0/.35)}
+.sbox video{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;transform-origin:50% 50%}
+.aim{position:relative;width:64%;height:24%;border:4px solid #fff;border-radius:14px;box-shadow:0 0 0 2000px rgb(0 0 0/.35)}
 #smsg{margin:0;font-size:19px;text-align:center;min-height:2.6em}
 .scan input{background:#1b2036;border-color:#39405f;color:#fff}
 .scan .btn,.scan button{background:#1b2036;border-color:#39405f;color:#fff}
 .scan .cta{background:#ff6a45;border-color:#ff6a45}
+.scam{position:absolute;right:10px;bottom:10px;display:flex;gap:8px;z-index:2}
+.scan .scam button{min-height:48px;min-width:64px;padding:0 14px;border-radius:24px;background:rgb(0 0 0/.55);border:2px solid #fff;font-size:18px;font-weight:700}
+.scan .scam button[aria-pressed=true]{background:#ffd23f;color:#111;border-color:#ffd23f}
 .sbtns{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
 .scan .bigfoto{flex:1;max-height:340px;min-height:180px;flex-direction:column;gap:14px;font-size:24px;border-radius:24px;background:#ff6a45;border:0;color:#fff;margin-top:8vh}
 .scan .bigfoto svg.ico{width:72px;height:72px;stroke-width:1.6}
@@ -439,7 +442,7 @@ details[open]{display:flex;flex-direction:column;gap:8px}
 <div id="sheet" class="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
 
 <div id="scan" class="scan" hidden>
-  <div class="sbox" id="sbox" hidden><video id="sv" playsinline muted></video><div class="aim"></div></div>
+  <div class="sbox" id="sbox" hidden><video id="sv" playsinline muted></video><div class="aim" id="aim"></div><div class="scam"><button data-act="scan-luz" id="s-luz" aria-pressed="false" hidden>Linterna</button><button data-act="scan-zoom" id="s-zoom">2x</button></div></div>
   <label class="btn bigfoto" for="f-code" id="s-foto" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Tomar foto del código</label>
   <p id="smsg">Abriendo la cámara…</p>
   <div class="inline"><input id="s-code" inputmode="numeric" placeholder="O escriba el número" autocomplete="off" enterkeyhint="go"><button data-act="scan-typed">Buscar</button></div>
@@ -895,25 +898,41 @@ function rPick(){const q=norm($('#pk-q')?.value);const el=$('#pk');if(!el)return
 
 /* ---------- código de barras ---------- */
 const FMT=['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf'];
-let bd,zxp,zr;
+let bd,zxp;
 async function getBD(){if(bd!==undefined)return bd;try{if('BarcodeDetector' in window){const ok=await BarcodeDetector.getSupportedFormats();const f=FMT.filter(x=>ok.includes(x));bd=f.length?new BarcodeDetector({formats:f}):null}else bd=null}catch(e){bd=null}return bd}
 function loadZX(){return zxp||(zxp=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=()=>window.ZXing?res(window.ZXing):rej(0);s.onerror=()=>{zxp=null;rej(0)};document.head.append(s)}))}
-async function zx(canvas){
-  const Z=await loadZX();
-  if(!zr){const h=new Map(),F=Z.BarcodeFormat;h.set(Z.DecodeHintType.POSSIBLE_FORMATS,[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.ITF]);h.set(Z.DecodeHintType.TRY_HARDER,true);zr=new Z.MultiFormatReader();zr.setHints(h)}
-  try{return zr.decodeWithState(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas)))).getText()}catch(e){return null}finally{try{zr.reset()}catch(e){}}
+/* lectura sin BarcodeDetector (iPhone): canal rojo como un lector láser y umbral local para barras finas o borrosas */
+function bcLum(d,n,red){const o=new Uint8ClampedArray(n);for(let i=0,j=0;i<n;i++,j+=4)o[i]=red?d[j]:(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;return o}
+function bcRot(l,w,h){const o=new Uint8ClampedArray(w*h);for(let y=0;y<h;y++){const r=y*w,c=h-1-y;for(let x=0;x<w;x++)o[x*h+c]=l[r+x]}return o}
+function bcEnv(l,w,h,k,mc){const o=new Uint8ClampedArray(w*h);for(let y=0;y<h;y++){const b=y*w;for(let x=0;x<w;x++){let a=255,z=0;const x0=x<k?0:x-k,x1=x+k>=w?w-1:x+k;for(let i=x0;i<=x1;i++){const v=l[b+i];if(v<a)a=v;if(v>z)z=v}o[b+x]=(z-a<mc||l[b+x]>(a+z)/2)?255:0}}return o}
+let bcR=null;
+function bcDec(Z,l,w,h){
+  if(!bcR){const m=new Map(),F=Z.BarcodeFormat;m.set(Z.DecodeHintType.POSSIBLE_FORMATS,[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.ITF]);m.set(Z.DecodeHintType.TRY_HARDER,true);bcR=new Z.MultiFormatReader();bcR.setHints(m)}
+  try{return bcR.decodeWithState(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(l,w,h)))).getText()}catch(e){return null}finally{try{bcR.reset()}catch(e){}}
 }
-async function decode(src,w,h,max,both){
-  const d=await getBD();
-  if(d){try{const r=await d.detect(src);if(r.length)return r[0].rawValue}catch(e){}if(!both)return null}
-  if(!w||!h)return null;
-  const k=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
-  c.getContext('2d',{willReadFrequently:true}).drawImage(src,0,0,c.width,c.height);
-  try{return await zx(c)}catch(e){return null}
+function bcVar(Z,d,w,h,v,rot){
+  const l=bcLum(d,w*h,v>0);
+  for(let o=0;o<(rot?2:1);o++){let L=o?bcRot(l,w,h):l;const ww=o?h:w,hh=o?w:h;if(v>1)L=bcEnv(L,ww,hh,v===2?5:3,20);const r=bcDec(Z,L,ww,hh);if(r)return r}
+  return null;
 }
-const SC={on:false,mode:'',stream:null,timer:null,last:'',lastT:0};
+function bcCrop(d,W,sx,sy,cw,ch,k){k=k||1;const w=Math.floor(cw/k),h=Math.floor(ch/k),o=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++){let s=((sy+y*k)*W+sx)*4,t=y*w*4;for(let x=0;x<w;x++,s+=4*k,t+=4){o[t]=d[s];o[t+1]=d[s+1];o[t+2]=d[s+2]}}return {d:o,w,h}}
+function bcTiles(W,H){const t=[[0,0,W,H]];for(const [n,f] of [[2,.6],[3,.42]]){const cw=Math.round(W*f),ch=Math.round(H*f);for(let i=0;i<n;i++)for(let j=0;j<n;j++)t.push([Math.round((W-cw)*j/(n-1)),Math.round((H-ch)*i/(n-1)),cw,ch])}return t}
+async function bcPhoto(Z,d,W,H,known,pausa,ms){
+  const T=bcTiles(W,H),sc={},t0=Date.now(),plan=[[0,1,T[0]]];
+  for(const [v,kk] of [[0,2],[1,2],[0,1],[1,1],[2,1],[3,1]])T.forEach(t=>plan.push([v,kk,t]));
+  for(const [v,kk,[x,y,cw,ch]] of plan){
+    const k=Math.max(1,Math.floor(Math.max(cw,ch)/1400))*kk,c=bcCrop(d,W,x,y,cw,ch,k);
+    const r=bcVar(Z,c.d,c.w,c.h,v,true);
+    if(r){if((known&&known(r))||(v<2&&kk===1))return {code:r,ok:true};sc[r]=(sc[r]||0)+(v<2?2:1)*(r.length>=12?2:1)*(kk===1?2:1)}
+    if(Date.now()-t0>ms)break;if(pausa)await pausa();
+  }
+  let best=null;for(const c in sc)if(!best||sc[c]>sc[best])best=c;
+  return best?{code:best,ok:false}:null;
+}
+const SC={on:false,mode:'',stream:null,timer:null,last:'',lastT:0,z:1,luz:false,n:0,reads:[]};
+const conocido=c=>!!byCode(c);
 async function startScan(mode){
-  Object.assign(SC,{on:true,mode,last:'',lastT:0});
+  Object.assign(SC,{on:true,mode,last:'',lastT:0,z:1,luz:false,n:0,reads:[],avisado:false,hz:null,track:null});
   $('#scan').hidden=false;$('#s-code').value='';
   const m=$('#smsg');
   if(SC.noLive){modoFoto();return}
@@ -921,30 +940,86 @@ async function startScan(mode){
   getBD();if(!('BarcodeDetector' in window))loadZX().catch(()=>{});
   try{
     if(!navigator.mediaDevices?.getUserMedia)throw new Error('no');
-    const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+    let st;
+    try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}
+    catch(e){st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})}
     if(!SC.on){st.getTracks().forEach(t=>t.stop());return}
-    SC.stream=st;const v=$('#sv');v.srcObject=st;$('#sbox').hidden=false;$('#s-foto2').hidden=false;await v.play().catch(()=>{});
-    m.textContent=mode==='vender'?'Apunte al código. Puede leer varios seguidos.':'Apunte la cámara al código de barras';
+    SC.stream=st;const v=$('#sv');v.srcObject=st;v.style.transform='';$('#sbox').hidden=false;$('#s-foto2').hidden=false;await v.play().catch(()=>{});
+    camCaps(st.getVideoTracks()[0]);
+    m.textContent=mode==='vender'?'Apunte al código. Si es muy pequeño, toque 2x.':'Apunte la cámara al código. Si es muy pequeño, toque 2x.';
     tick();
   }catch(e){
     SC.noLive=true;if(SC.on)modoFoto();
   }
 }
-function modoFoto(){$('#sbox').hidden=true;$('#s-foto2').hidden=true;$('#s-foto').hidden=false;$('#smsg').textContent='Tome la foto de cerca y con buena luz, o escriba el número.'}
+function camCaps(t){
+  SC.track=t||null;let c={};try{c=t?.getCapabilities?.()||{}}catch(e){}
+  if(c.zoom&&c.zoom.max>=1.5)SC.hz={min:c.zoom.min||1,max:c.zoom.max};
+  if(Array.isArray(c.focusMode)&&c.focusMode.includes('continuous'))t.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
+  $('#s-luz').hidden=!c.torch;$('#s-luz').setAttribute('aria-pressed','false');
+  zoomTxt();
+}
+function zoomTxt(){const b=$('#s-zoom');b.textContent=SC.z===1?'2x':(SC.z===2?'3x':'1x');b.setAttribute('aria-pressed',SC.z>1?'true':'false');b.setAttribute('aria-label',`Acercar, ahora ${SC.z}x`)}
+async function camZoom(){
+  SC.z=SC.z===1?2:SC.z===2?3:1;const v=$('#sv');
+  if(SC.hz&&SC.track){const z=Math.min(SC.hz.max,Math.max(SC.hz.min,SC.z));try{await SC.track.applyConstraints({advanced:[{zoom:z}]});v.style.transform='';zoomTxt();return}catch(e){SC.hz=null}}
+  v.style.transform=SC.z>1?`scale(${SC.z})`:'';zoomTxt();
+}
+async function camLuz(){if(!SC.track)return;SC.luz=!SC.luz;try{await SC.track.applyConstraints({advanced:[{torch:SC.luz}]})}catch(e){SC.luz=false}$('#s-luz').setAttribute('aria-pressed',SC.luz?'true':'false')}
+/* parte del video que cae dentro del recuadro, en pixeles del video */
+function aimRect(v){
+  const box=$('#sbox').getBoundingClientRect(),a=$('#aim').getBoundingClientRect(),vw=v.videoWidth,vh=v.videoHeight;
+  const dz=SC.hz?1:SC.z,S=Math.max(box.width/vw,box.height/vh)*dz;
+  if(!box.width||!S)return [0,0,vw,vh];
+  const cx=box.left+box.width/2,cy=box.top+box.height/2,mx=a.width*.12,my=a.height*.25;
+  let x0=Math.max(0,Math.floor((a.left-mx-cx)/S+vw/2)),y0=Math.max(0,Math.floor((a.top-my-cy)/S+vh/2));
+  let x1=Math.min(vw,Math.ceil((a.right+mx-cx)/S+vw/2)),y1=Math.min(vh,Math.ceil((a.bottom+my-cy)/S+vh/2));
+  return x1-x0<40||y1-y0<20?[0,0,vw,vh]:[x0,y0,x1-x0,y1-y0];
+}
+const fc=document.createElement('canvas');
 async function tick(){
   if(!SC.on)return;const v=$('#sv');
-  if(v.readyState>=2){const c=await decode(v,v.videoWidth,v.videoHeight,800,false);if(c&&SC.on)onCode(c)}
-  if(SC.on)SC.timer=setTimeout(tick,250);
+  if(v.readyState>=2&&v.videoWidth){
+    try{
+      const [x,y,w,h]=aimRect(v),k=Math.max(1,w/1280),cw=Math.round(w/k),ch=Math.round(h/k);
+      fc.width=cw;fc.height=ch;const g=fc.getContext('2d',{willReadFrequently:true});g.drawImage(v,x,y,w,h,0,0,cw,ch);
+      const d=await getBD();let c=null;
+      if(d){try{const r=await d.detect(fc);if(r.length)c=r[0].rawValue}catch(e){}if(!c){try{const r=await d.detect(v);if(r.length)c=r[0].rawValue}catch(e){}}if(c&&SC.on)onCode(c)}
+      else if(window.ZXing){
+        const id=g.getImageData(0,0,cw,ch),n=SC.n++;
+        c=bcVar(window.ZXing,id.data,cw,ch,[2,0,2,1,3][n%5],true);
+        if(c&&SC.on){
+          /* un producto que ya existe se acepta a la primera; un número nuevo tiene que salir igual varias veces */
+          const t=Date.now();SC.reads=(SC.reads||[]).filter(r=>t-r.t<5000);
+          if(conocido(c)){SC.reads=[];onCode(c)}
+          else{SC.reads.push({c,t});const n1=SC.reads.filter(r=>r.c===c).length,tot=SC.reads.length;
+            if(n1>=3&&n1/tot>=.75){SC.reads=[];onCode(c)}
+            else if(tot>=8&&!SC.avisado){SC.avisado=true;$('#smsg').textContent='Acerque o aleje un poco el teléfono, o toque 2x.'}}
+        }
+      }
+    }catch(e){}
+  }
+  if(SC.on)SC.timer=setTimeout(tick,180);
 }
-function stopScan(){SC.on=false;clearTimeout(SC.timer);SC.stream?.getTracks().forEach(t=>t.stop());SC.stream=null;const v=$('#sv');v.pause();v.srcObject=null;$('#scan').hidden=true}
+function modoFoto(){$('#sbox').hidden=true;$('#s-foto2').hidden=true;$('#s-foto').hidden=false;$('#smsg').textContent='Tome la foto de cerca y con buena luz, o escriba el número.'}
+function stopScan(){SC.on=false;clearTimeout(SC.timer);SC.stream?.getTracks().forEach(t=>t.stop());SC.stream=null;SC.track=null;const v=$('#sv');v.pause();v.srcObject=null;v.style.transform='';$('#scan').hidden=true}
 async function onCodePhoto(e){
   const f=e.target.files?.[0];e.target.value='';if(!f)return;
   const m=$('#smsg');m.textContent='Leyendo el código…';
   const url=URL.createObjectURL(f);
   try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
-    const c=await decode(img,img.naturalWidth,img.naturalHeight,1600,true);
-    if(c)onCode(c,true);else m.textContent='No se pudo leer. Acerque el código, con buena luz y sin brillo, o escriba el número.';
-  }catch(err){m.textContent='No se pudo abrir la foto. Intente de nuevo.'}finally{URL.revokeObjectURL(url)}
+    const d=await getBD();
+    if(d){try{const r=await d.detect(img);if(r.length){onCode(r[0].rawValue,true);return}}catch(e){}}
+    const Z=await loadZX();
+    const W0=img.naturalWidth,H0=img.naturalHeight,k=Math.min(1,2600/Math.max(W0,H0)),W=Math.round(W0*k),H=Math.round(H0*k);
+    const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,W,H);
+    const px=g.getImageData(0,0,W,H).data;
+    m.textContent='Leyendo el código… puede tardar unos segundos.';
+    const r=await bcPhoto(Z,px,W,H,conocido,()=>new Promise(z=>setTimeout(z,0)),10000);
+    if(r&&r.ok)onCode(r.code,true);
+    else if(r){$('#s-code').value=r.code;m.textContent='Leí este número. Revise que sea igual al de la etiqueta y toque Buscar.'}
+    else m.textContent='No se pudo leer. Acerque el código, con buena luz y sin brillo, o escriba el número.';
+  }catch(err){m.textContent='No se pudo leer la foto. Intente de nuevo o escriba el número.'}finally{URL.revokeObjectURL(url)}
 }
 function onCode(code,force){
   code=String(code).trim();if(!code)return;
@@ -1107,6 +1182,8 @@ const A={
   toast:()=>{const f=ui.toastFn;ui.toastFn=null;$('#toast').innerHTML='';f?.()},
   scan:id=>startScan(id),
   'scan-close':()=>stopScan(),
+  'scan-zoom':()=>camZoom(),
+  'scan-luz':()=>camLuz(),
   'scan-typed':()=>{const v=$('#s-code').value.trim();if(v){onCode(v,true);$('#s-code').value=''}},
 };
 document.addEventListener('click',e=>{
