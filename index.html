@@ -768,7 +768,7 @@ function editSheet(id,pre={}){
   const v={nombre:'',precio:'',costo:'',stock:0,min:3,codigo:'',pres:'Unidad',uds:1,prov:'',...(p||pre)};
   open(`<h2>${p?'Cambiar producto':'Producto nuevo'}</h2>
   <div class="foto"><div id="e-prev">${thumb({nombre:v.nombre||'?',foto:ui.edit.foto,art:ui.edit.art})}</div><div class="fbtns"><label class="btn blue" for="f-cam">Tomar foto</label><label class="btn" for="f-gal">Elegir foto</label></div></div>
-  <div class="fld">Código de barras<div class="inline"><input id="e-codigo" inputmode="numeric" value="${esc(v.codigo||'')}" autocomplete="off" placeholder="Si no trae, déjelo vacío"><button class="blue" data-act="scan" data-id="campo" aria-label="Leer código de barras con la cámara"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>Leer</button></div></div>
+  <div class="fld">Código de barras<div class="inline"><input id="e-codigo" inputmode="numeric" value="${esc(v.codigo||'')}" autocomplete="off" placeholder="Si no trae, déjelo vacío"><button class="blue" data-act="scan" data-id="campo" aria-label="Leer código de barras con la cámara"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>Leer</button></div><small class="hint">¿Otro color con otro código? Toque Leer otra vez y se agrega; los dos sirven y la existencia es una sola.</small></div>
   <label class="fld">Nombre<input id="e-nombre" value="${esc(v.nombre)}" autocomplete="off" placeholder="Ej. Gaseosa 2 litros"></label>
   <label class="fld">Tipo de producto<select id="e-tipo">${TIPOS.map(([k,l])=>`<option value="${k}"${(v.tipo||'otros')===k?' selected':''}>${l} (busca ${Math.round(metaDe(k)*100)}%)</option>`).join('')}</select></label>
   <div class="fld">Cómo lo vende<div class="chips" style="margin:0"><button type="button" data-act="vmodo" data-id="1" aria-pressed="${gq(v)<=1}">De uno en uno</button><button type="button" data-act="vmodo" data-id="g" aria-pressed="${gq(v)>1}">Por grupo (ej. 4 por $0.25)</button></div></div>
@@ -789,7 +789,7 @@ function editSheet(id,pre={}){
    <div id="np" hidden style="display:flex;flex-direction:column;gap:8px"><input id="np-nombre" placeholder="Nombre del proveedor" autocomplete="off"><input id="np-wa" inputmode="tel" placeholder="WhatsApp, ej. 7000 0000" autocomplete="off"></div></div>
   <p id="e-err" class="hint" style="color:var(--bad)"></p>
   <button class="cta" data-act="guardar">Guardar</button>
-  ${p?`<button class="ghost bad" data-act="eliminar" data-id="${esc(p.id)}">Eliminar producto</button>`:''}
+  ${p?`<button type="button" data-act="duplicar" data-id="${esc(p.id)}">Duplicar (otro color o sabor)</button><button class="ghost bad" data-act="eliminar" data-id="${esc(p.id)}">Eliminar producto</button>`:''}
   <button class="ghost" data-act="cerrar">Cancelar</button>`,'editar');
   gana();
 }
@@ -1068,6 +1068,7 @@ const A={
   'cod-nuevo':()=>{const a=ui.asig||{};ui.after=a.mode==='vender'?'vender':a.mode==='compra'?'compra':null;editSheet(null,{codigo:a.code})},
   'cod-asig':()=>asigSheet(),
   rapida:()=>rapidaSheet(),
+  duplicar:id=>{const p=P(id);if(!p)return;const {id:_,codigo,foto,stock,...rest}=p;editSheet(null,{...rest,codigo:'',stock:0,nombre:p.nombre+' (otro)'});toast('Copia lista: cambie el nombre y lea el código');setTimeout(()=>{const n=$('#e-nombre');if(n){n.focus();n.select?.()}},60)},
   gastos:()=>{if(esDueno())gastosSheet()},
   'g-mas':()=>{S.gastos.ent=r4(num($('#g-ent').value));S.gastos.fijos.push({k:uid(),n:'',m:0});gastosSheet()},
   'g-ok':()=>{S.gastos.ent=r4(num($('#g-ent').value));saveGastos();close();render();toast('Gastos guardados')},
