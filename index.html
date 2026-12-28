@@ -410,6 +410,7 @@ details[open]{display:flex;flex-direction:column;gap:8px}
   <div id="top" class="rows"></div>
   <h2>Ventas</h2>
   <div id="ventas"></div>
+  <div id="casa-sec"></div>
   <h2>Ajustes</h2>
   <div class="actions">
     <button class="blue" data-act="ajustes">Nombre y tema</button>
@@ -709,13 +710,14 @@ function rango(){
   const d=new Date(now),f=new Date(d.getFullYear(),d.getMonth(),1).getTime();
   return{from:f,prev:[new Date(d.getFullYear(),d.getMonth()-1,1).getTime(),f],prevL:'El mes pasado'};
 }
-function suma(from,to=Infinity){let v=0,g=0,n=0;for(const s of S.sales){if(s.t<from||s.t>=to)continue;n++;for(const i of s.items){v+=i.q*i.pr;g+=i.q*(i.pr-i.c)}}return{v,g,n}}
+function casaCosto(from,to=Infinity){let c=0;for(const s of S.sales){if(!s.casa||s.t<from||s.t>=to)continue;for(const i of s.items)c+=i.q*(+i.c||0)}return c}
+function suma(from,to=Infinity){let v=0,g=0,n=0;for(const s of S.sales){if(s.casa||s.t<from||s.t>=to)continue;n++;for(const i of s.items){v+=i.q*i.pr;g+=i.q*(i.pr-i.c)}}return{v,g,n}}
 function rCuentas(){
   $('#periodo').innerHTML=[['hoy','Hoy'],['semana','Semana'],['mes','Mes']].map(([k,l])=>`<button data-act="per" data-id="${k}" aria-pressed="${ui.per===k}">${l}</button>`).join('');
   const R=rango(),a=suma(R.from),pv=suma(...R.prev);
   const gast=S.buys.filter(b=>b.t>=R.from).reduce((x,b)=>x+b.q*b.c,0);
-  const pct=a.v?Math.round(a.g/a.v*100):0,gm=esDueno()?gfMes():0,dias=ui.per==='hoy'?1:Math.max(1,Math.ceil((Date.now()-R.from)/864e5)),gf=gm*dias/30;
-  $('#figs').innerHTML=`<div class="fig main"><span>Vendió</span><b>${money(a.v)}</b><small>${R.prevL}: ${money(pv.v)}</small></div><div class="fig gan"><span>Ganó</span><b>${money(a.g)}</b><small>${pct}% de lo vendido</small></div><div class="fig"><span>Ventas</span><b>${a.n}</b><small>${a.n?'Promedio '+money(a.v/a.n):'—'}</small></div><div class="fig"><span>Compró mercadería</span><b>${money(gast)}</b><small>en el mismo tiempo</small></div>${gm>0?`<div class="fig"><span>Gastos fijos</span><b>${money(gf)}</b><small>${money(gm)} al mes</small></div><div class="fig ${a.g-gf>=0?'gan':''}"><span>Le queda</span><b style="${a.g-gf<0?'color:var(--bad)':''}">${money(a.g-gf)}</b><small>ganancia menos gastos fijos</small></div>`:''}`;
+  const pct=a.v?Math.round(a.g/a.v*100):0,cc=casaCosto(R.from),gm=esDueno()?gfMes():0,dias=ui.per==='hoy'?1:Math.max(1,Math.ceil((Date.now()-R.from)/864e5)),gf=gm*dias/30;
+  $('#figs').innerHTML=`<div class="fig main"><span>Vendió</span><b>${money(a.v)}</b><small>${R.prevL}: ${money(pv.v)}</small></div><div class="fig gan"><span>Ganó</span><b>${money(a.g)}</b><small>${pct}% de lo vendido</small></div><div class="fig"><span>Ventas</span><b>${a.n}</b><small>${a.n?'Promedio '+money(a.v/a.n):'—'}</small></div><div class="fig"><span>Compró mercadería</span><b>${money(gast)}</b><small>en el mismo tiempo</small></div>${cc>0?`<div class="fig"><span>Consumo de la casa</span><b>${money(cc)}</b><small>al costo</small></div>`:''}${gm>0?`<div class="fig"><span>Gastos fijos</span><b>${money(gf)}</b><small>${money(gm)} al mes</small></div>`:''}${gm>0||cc>0?`<div class="fig ${a.g-gf-cc>=0?'gan':''}"><span>Le queda</span><b style="${a.g-gf-cc<0?'color:var(--bad)':''}">${money(a.g-gf-cc)}</b><small>ganancia menos ${[gm>0?'gastos fijos':'',cc>0?'consumo de la casa':''].filter(Boolean).join(' y ')}</small></div>`:''}`;
   {const d30=suma(sod(Date.now(),29)),mg=d30.v>0&&d30.g>0?d30.g/d30.v:0;$('#gf-msg').innerHTML=!esDueno()?'':gm>0?`Para cubrir los gastos fijos necesita ganar <b>${money(gm/30)}</b> al día${mg?`, o sea vender unos <b>${money(gm/30/mg)}</b> al día con lo que gana hoy por cada venta`:''}.`:`<button class="linkb" data-act="gastos">Anotar los gastos fijos (luz, agua, sueldo…) para ver cuánto le queda de verdad</button>`}
   // barras
   const now=Date.now();let B=[];
@@ -726,11 +728,12 @@ function rCuentas(){
   $('#chart').innerHTML=B.map(x=>`<div class="col" title="${esc(money(x.v)+' vendido, '+money(x.g)+' ganado')}"><div class="b" style="height:${x.v/mx*100}%"><div class="g" style="height:${x.v?Math.max(0,x.g/x.v*100):0}%"></div></div><span>${esc(x.l)}</span></div>`).join('');
   $('#chart-cap').textContent=(ui.per==='hoy'?'Por hora. ':'Por día. ')+'La barra completa es lo vendido y la parte oscura es lo que se ganó.';
   // top
-  const agg={};for(const s of S.sales){if(s.t<R.from)continue;for(const i of s.items){const k=i.p||'_r',r=agg[k]||(agg[k]={n:i.p?i.n:'Ventas rápidas',q:0,g:0,v:0});r.q+=i.q;r.g+=i.q*(i.pr-i.c);r.v+=i.q*i.pr}}
+  const agg={};for(const s of S.sales){if(s.casa||s.t<R.from)continue;for(const i of s.items){const k=i.p||'_r',r=agg[k]||(agg[k]={n:i.p?i.n:'Ventas rápidas',q:0,g:0,v:0});r.q+=i.q;r.g+=i.q*(i.pr-i.c);r.v+=i.q*i.pr}}
   const top=Object.entries(agg).filter(([k])=>k!=='_r').sort((x,y)=>y[1].q-x[1].q).slice(0,8),tm=top[0]?.[1].q||1;
   $('#top').innerHTML=top.length?top.map(([id,r])=>`<div class="toprow">${thumb(P(id)||{nombre:r.n})}<div><strong>${esc(P(id)?.nombre||r.n)}</strong> <span class="hint">${r.q} vendidos · ganó ${money(r.g)}</span><div class="meter"><i style="width:${r.q/tm*100}%"></i></div></div></div>`).join(''):'<p class="hint">Todavía no hay ventas en este tiempo.</p>';
-  const vs=S.sales.filter(s=>s.t>=R.from).sort((x,y)=>y.t-x.t).slice(0,30);
+  const vs=S.sales.filter(s=>!s.casa&&s.t>=R.from).sort((x,y)=>y.t-x.t).slice(0,30),cs=S.sales.filter(s=>s.casa&&s.t>=R.from).sort((x,y)=>y.t-x.t);
   $('#ventas').innerHTML=vs.length?vs.map(s=>{const tot=s.items.reduce((x,i)=>x+i.q*i.pr,0);return`<div class="venta"><p><b>${money(tot)}</b> · ${esc(s.items.map(i=>i.q+' '+i.n).join(', '))}<br><small class="hint">${esc((ui.per==='hoy'?'':fecha(s.t)+', ')+hora(s.t)+(s.por?' · '+s.por:''))}</small></p><button class="ghost" data-act="anular" data-id="${esc(s.id)}">Anular</button></div>`}).join(''):'<p class="hint">Sin ventas todavía.</p>';
+  $('#casa-sec').innerHTML=cs.length?`<h2>Consumo de la casa</h2>${cs.map(x=>`<div class="venta"><p><b>${money(x.items.reduce((t,i)=>t+i.q*(+i.c||0),0))}</b> al costo · ${esc(x.items.map(i=>i.q+' '+i.n).join(', '))}<br><small class="hint">${esc((ui.per==='hoy'?'':fecha(x.t)+', ')+hora(x.t)+(x.por?' · '+x.por:''))}</small></p><button class="ghost" data-act="anular" data-id="${esc(x.id)}">Anular</button></div>`).join('')}`:'';
   $('#btn-pers').hidden=!esDueno();$('#btn-pegar').hidden=!esDueno();$('#btn-ag').hidden=!esDueno();$('#btn-gastos').hidden=!esDueno();$('#btn-inst').hidden=!ui.inst;
   $('#quien').textContent='Entró como '+(miNombre()||'ayudante')+(esDueno()?' (dueño)':'')+'. Los datos se comparten con las personas de la tienda y se guardan también sin internet.';
 }
@@ -744,7 +747,7 @@ function toast(msg,label,fn){const t=$('#toast');t.innerHTML=`<div><span>${esc(m
 const stepper=(id,v,label)=>`<div class="step"><button type="button" data-act="menos" data-id="${id}" aria-label="Menos">−</button><input id="${id}" inputmode="numeric" value="${v}" aria-label="${esc(label)}"><button type="button" data-act="mas" data-id="${id}" aria-label="Más">+</button></div>`;
 
 function hoyHTML(){
-  const a=suma(sod()),vs=S.sales.filter(x=>x.t>=sod()).sort((x,y)=>y.t-x.t),varios=new Set(vs.map(x=>x.por||'')).size>1;
+  const a=suma(sod()),vs=S.sales.filter(x=>!x.casa&&x.t>=sod()).sort((x,y)=>y.t-x.t),varios=new Set(vs.map(x=>x.por||'')).size>1;
   return`<div class="figs"><div class="fig main"><span>Vendió hoy</span><b>${money(a.v)}</b><small>${plural(a.n,'venta','ventas')}</small></div><div class="fig gan"><span>Ganó hoy</span><b>${money(a.g)}</b><small>${a.v?Math.round(a.g/a.v*100)+'% de lo vendido':'—'}</small></div></div>
   <div>${vs.length?vs.map(x=>{const tot=x.items.reduce((t,i)=>t+i.q*i.pr,0);return`<div class="venta"><p><b>${money(tot)}</b> · ${esc(x.items.map(i=>i.q+' '+i.n).join(', '))}<br><small class="hint">${esc(hora(x.t)+(x.por&&varios?' · '+x.por:''))}</small></p><button class="ghost" data-act="hanular" data-id="${esc(x.id)}">Anular</button></div>`}).join(''):'<p class="hint">Todavía no hay ventas hoy.</p>'}</div>`;
 }
@@ -757,6 +760,7 @@ function cuentaSheet(){
   <label class="fld">¿Con cuánto le pagan? (para el vuelto)<input id="paga" inputmode="decimal" placeholder="Ej. 5" autocomplete="off"></label>
   <p id="vuelto" class="hint"></p>
   <button class="cta" data-act="cobrar">Cobrar y guardar · ${money(cartTotal())}</button>
+  ${ids.length?`<button class="ghost" data-act="casa">Es para la casa (no se cobra)</button>`:''}
   <button class="ghost" data-act="seguir">Seguir agregando</button>
   <button class="ghost bad" data-act="vaciar">Vaciar la cuenta</button>`,'cuenta');
 }
@@ -984,14 +988,15 @@ function addToCart(id){
   try{navigator.vibrate?.(25)}catch(e){}
   render();
 }
-function cobrar(){
+function cobrar(casa){
   const prods=Object.entries(S.cart).map(([id,q])=>{const p=P(id);return p&&q>0?{p:id,n:p.nombre,q:q*gq(p),pr:gp(p)/gq(p),c:r4(costoReal(p))}:null}).filter(Boolean);
-  const items=prods.concat((S.rap||[]).map(r=>({p:'',n:r.n,q:1,pr:r.pr,c:r.pr})));
+  const items=casa?prods:prods.concat((S.rap||[]).map(r=>({p:'',n:r.n,q:1,pr:r.pr,c:r.pr})));
   if(!items.length)return close();
-  const sale={id:uid(),t:Date.now(),items};
+  const sale={id:uid(),t:Date.now(),items};if(casa)sale.casa=true;
   for(const i of prods){const p=P(i.p);p.stock=Math.max(0,p.stock-i.q)}
-  sale.por=miNombre();S.sales.push(sale);S.cart={};S.rap=[];save();close();render();
-  {const b=F.writeBatch(db);b.set(ref('ventas',sale.id),{t:sale.t,items:sale.items,por:sale.por});for(const i of prods)b.update(ref('productos',i.p),{stock:F.increment(-i.q)});W(b.commit())}
+  sale.por=miNombre();S.sales.push(sale);S.cart={};if(!casa)S.rap=[];save();close();render();
+  {const b=F.writeBatch(db);b.set(ref('ventas',sale.id),{t:sale.t,items:sale.items,por:sale.por,...(casa?{casa:true}:{})});for(const i of prods)b.update(ref('productos',i.p),{stock:F.increment(-i.q)});W(b.commit())}
+  if(casa){toast(`Anotado para la casa: ${money(items.reduce((a,i)=>a+i.q*i.c,0))} al costo`,'Deshacer',()=>anular(sale.id,true));return}
   const tot=items.reduce((a,i)=>a+i.q*i.pr,0);
   toast(`Venta guardada: ${money(tot)}`,'Deshacer',()=>anular(sale.id,true));
 }
@@ -1040,6 +1045,7 @@ const A={
   'ver-cuenta':()=>cuentaSheet(),
   cq:(id,b)=>{const q=(S.cart[id]||0)+(+b.dataset.d);if(q<=0)delete S.cart[id];else S.cart[id]=q;save();render();cuentaSheet()},
   cobrar:()=>cobrar(),
+  casa:()=>{const ids=Object.keys(S.cart).filter(id=>P(id)&&S.cart[id]>0);const c=ids.reduce((a,id)=>a+costoReal(P(id))*S.cart[id]*gq(P(id)),0);ask('¿Anotar para la casa?',`${ids.length===1?'Este producto se descuenta de la existencia y no cuenta':'Estos productos se descuentan de la existencia y no cuentan'} como venta. Al costo son ${money(c)}, y se restan de lo que queda en Cuentas.${(S.rap||[]).length?' Las ventas rápidas se quedan en la cuenta.':''}`,'Sí, es para la casa',()=>cobrar(true))},
   seguir:()=>close(),
   vaciar:()=>ask('¿Vaciar la cuenta?','Se quitan los productos de esta cuenta. No se guarda ninguna venta.','Sí, vaciar',()=>{S.cart={};S.rap=[];save();close();render()},true),
   nuevo:()=>{ui.after=null;editSheet(null)},
